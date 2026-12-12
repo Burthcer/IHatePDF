@@ -5,6 +5,8 @@
  * `useToolRunner` / `useWorkerBridge` use unchanged: same messages (PROGRESS, RESPONSE), same results.
  */
 
+import { isTauri } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import type { ProcessedPdfResult, PdfInput, ToolOutput, WorkerRequest } from '../types/worker';
 
 export interface NativeContext {
@@ -14,12 +16,7 @@ export interface NativeContext {
 /** Resolves a result, or `null` to hand the job to the TypeScript worker. */
 export type NativeHandler = (payload: any, ctx: NativeContext) => Promise<unknown | null>;
 
-interface TauriGlobal {
-  core: { invoke: (cmd: string, args?: unknown) => Promise<any> };
-  event: { listen: (name: string, cb: (e: { payload: any }) => void) => Promise<() => void> };
-}
-const tauri = () => (globalThis as unknown as { __TAURI__?: TauriGlobal }).__TAURI__;
-export const hasNative = () => !!tauri() && !!window.ihpDesktop;
+export const hasNative = () => isTauri() && !!window.ihpDesktop;
 
 const STEP = 8 * 1024 * 1024;
 
@@ -89,7 +86,7 @@ export const inputBytes = (input: PdfInput) => (input instanceof Blob ? input.si
 
 /** Subscribes to the Rust engine's progress events for one job. */
 export async function onNativeProgress(id: string, cb: (progress: number, stage: string) => void): Promise<() => void> {
-  const un = await tauri()!.event.listen('ihp:progress', (e) => {
+  const un = await listen<{ id: string; progress: number; stage: string }>('ihp:progress', (e) => {
     if (e.payload?.id === id) cb(e.payload.progress, e.payload.stage);
   });
   return un;

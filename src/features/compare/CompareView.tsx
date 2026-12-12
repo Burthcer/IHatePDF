@@ -1,3 +1,4 @@
+import { invoke as tauriInvoke, type InvokeArgs } from '@tauri-apps/api/core';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { TextItem } from 'pdfjs-dist/types/src/display/api';
@@ -28,7 +29,7 @@ const CONTEXT = 10;
 /** Rendered page comparisons kept around (the rest are redrawn if scrolled back to). */
 const VISUAL_KEEP = 24;
 
-const invokeNative = (cmd: string, args: unknown): Promise<any> => (globalThis as unknown as { __TAURI__: { core: { invoke: (c: string, a: unknown) => Promise<any> } } }).__TAURI__.core.invoke(cmd, args);
+const invokeNative = (cmd: string, args: InvokeArgs): Promise<any> => tauriInvoke(cmd, args);
 
 /** A document being compared: read by pdf.js, or (desktop app) by PDFium. */
 type Doc = PDFDocumentProxy | { native: string; pages: number };

@@ -91,6 +91,17 @@ Manual checks that need Dev at the laptop: the SmartScreen "More info → Run an
 
 ## Runs
 
+### 2026-12-12 · v2.2.4 security hardening (CSP, no global Tauri, narrowed capabilities, path checks), local release build
+
+Branch `security-hardening` off `main`, worktree `Desktop\Ihatepdf-security`; `npm run build` + `cargo build --release`, exe run with `--remote-debugging-port=9333` (9222 was the Android agent's adb-forwarded WebView, left alone).
+
+- **First CSP (as specified) broke saving:** with no `connect-src`, IPC to `http://ipc.localhost` was blocked, Tauri fell back to postMessage, and `out_write` (raw bytes + `x-handle` header) hung: Rotate, Crop, Organize, Split and Edit PDF stuck at "Saving… 80%". Added `connect-src 'self' ipc: http://ipc.localhost`; nothing else was loosened.
+- **`all-tools.mjs` (E2E_CDP):** 27/29, the usual Compress (upload limit) and autoSave (download event) harness limits; `tauri.mjs` Compress (port 9333 copy) saved `sample-multi_compressed (2).pdf`. No CSP messages in any tool's console.
+- **`csp-probe.mjs` (new):** `__TAURI__` absent, bridge works, injected inline script blocked, `out_read` of `C:\Windows\win.ini` and of a `..` path refused, Share describe/start of an unpicked file refused, `open_url` example.com and `plugin:window|close` refused by ACL.
+- **Show in folder:** found and fixed an old bug: a file name with spaces opened Documents (`.arg()` quoted the whole `/select,` argument); now `raw_arg` with the path quoted, opens Downloads\IHatePDF. A path outside the save folder does nothing. GitHub and devbhamaria.com buttons open in Edge.
+- **Browser build** (`vite preview`): 29/29 (Merge failed once on the cold first run, passed twice alone). `npm test` 17 + 33 + 5 passed.
+- Not tested: Share to phone with a real phone (picker + QR download), for Dev. App closed after testing.
+
 ### 2026-11-19 (night) · v2.2.1 (Split follow-on parts, overlaps), installed CI build
 
 Released from `main` (PR #15, run 44524940735). Installer (27.7 MB) in `PropPres\_installers\v2.2.1` (2.2.0's moved to `archive`); uninstalled 2.2.0, installed 2.2.1 silently: one entry, DisplayVersion 2.2.1.

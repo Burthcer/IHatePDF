@@ -16,11 +16,20 @@ pub fn save_dir(app: &tauri::AppHandle) -> PathBuf {
     dir
 }
 
+/// Only files that really are inside Downloads/IHatePDF (resolved, so `..` or links can't point elsewhere).
 #[tauri::command]
 fn show_in_folder(app: tauri::AppHandle, file: String) {
-    let p = PathBuf::from(&file);
-    if p.starts_with(save_dir(&app)) {
-        let _ = std::process::Command::new("explorer").arg(format!("/select,{}", file)).spawn();
+    let (Ok(p), Ok(dir)) = (std::fs::canonicalize(&file), std::fs::canonicalize(save_dir(&app))) else { return };
+    if p.is_file() && p.starts_with(&dir) {
+        // canonicalize gives a \\?\ path, which Explorer doesn't take: strip it back to C:\...
+        let plain = p.to_string_lossy().trim_start_matches(r"\\?\").to_string();
+        // Explorer wants /select,"path" (quoting the whole argument, as .arg() does for paths with spaces, opens
+        // Documents instead). Windows file names can't contain ", so the quoted path can't break out.
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            let _ = std::process::Command::new("explorer").raw_arg(format!("/select,\"{plain}\"")).spawn();
+        }
     }
 }
 

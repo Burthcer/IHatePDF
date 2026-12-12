@@ -3,17 +3,13 @@
  * Electron preload used) on top of Tauri commands and events. Does nothing in a browser.
  */
 
-interface TauriGlobal {
-  core: { invoke: (cmd: string, args?: unknown, opts?: { headers?: Record<string, string> }) => Promise<any> };
-  event: { listen: (name: string, cb: (e: { payload: any }) => void) => Promise<() => void> };
-}
+import { invoke as tauriInvoke, isTauri, type InvokeArgs, type InvokeOptions } from '@tauri-apps/api/core';
+import { listen as tauriListen } from '@tauri-apps/api/event';
 
-const tauri = (window as unknown as { __TAURI__?: TauriGlobal }).__TAURI__;
-
-if (tauri && !window.ihpDesktop) {
-  const { invoke } = tauri.core;
+if (isTauri() && !window.ihpDesktop) {
+  const invoke = (cmd: string, args?: unknown, opts?: InvokeOptions): Promise<any> => tauriInvoke(cmd, args as InvokeArgs, opts);
   const listen = (name: string) => (cb: (v: any) => void) => {
-    const un = tauri.event.listen(name, (e) => cb(e.payload));
+    const un = tauriListen(name, (e) => cb(e.payload));
     return () => void un.then((f) => f());
   };
   const send = (cmd: string, args?: unknown) => void invoke(cmd, args).catch(() => undefined);

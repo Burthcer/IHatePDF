@@ -1,3 +1,4 @@
+import { invoke as tauriInvoke, type InvokeArgs } from '@tauri-apps/api/core';
 /**
  * Desktop app: page text runs and picture boxes come from PDFium (Rust) instead of pdf.js, feeding
  * the same structure recovery (textLayout.ts). Returns null whenever PDFium can't do it (a rotated
@@ -8,7 +9,7 @@ import { hasNative, stageInput } from './nativeWorker';
 import { MAX_NATIVE_BYTES } from './nativeTools';
 
 const BATCH = 16;
-const invoke = (cmd: string, args: unknown): Promise<any> => (globalThis as unknown as { __TAURI__: { core: { invoke: (c: string, a: unknown) => Promise<any> } } }).__TAURI__.core.invoke(cmd, args);
+const invoke = (cmd: string, args: InvokeArgs): Promise<any> => tauriInvoke(cmd, args);
 
 interface NativePage {
   width: number;

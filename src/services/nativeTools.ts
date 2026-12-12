@@ -1,3 +1,4 @@
+import { invoke as tauriInvoke } from '@tauri-apps/api/core';
 /**
  * Generic bridge from a worker payload to the Rust `run_tool` command (see src-tauri/src/native.rs):
  * stages the input PDFs in the app's work folder, runs the tool, and returns the result as a
@@ -11,7 +12,6 @@ import { inputBytes, onNativeProgress, stageInput, type NativeHandler } from './
 /** Bigger inputs stay with the TypeScript engine's lazy, streaming reader. */
 export const MAX_NATIVE_BYTES = 1024 * 1024 * 1024;
 
-const tauri = () => (globalThis as unknown as { __TAURI__: { core: { invoke: (c: string, a: unknown) => Promise<any> } } }).__TAURI__;
 
 export interface NativeToolSpec<P> {
   tool: string;
@@ -33,7 +33,7 @@ export function nativeTool<P>(spec: NativeToolSpec<P>): NativeHandler {
     const stop = await onNativeProgress(id, ctx.progress);
     try {
       for (const i of inputs) staged.push(await stageInput(i));
-      r = await tauri().core.invoke('run_tool', { id, tool: spec.tool, inputs: staged, args: spec.args?.(p) ?? {} });
+      r = await tauriInvoke<any>('run_tool', { id, tool: spec.tool, inputs: staged, args: spec.args?.(p) ?? {} });
     } finally {
       stop();
     }
