@@ -1,12 +1,22 @@
-# IHatePDF v2.2.3
+# IHatePDF v2.2.4
 
-The desktop app on **Tauri** with a **Rust core** (since 2.0). 2.2.3 brings the app's own wording up to date.
+The desktop app on **Tauri** with a **Rust core** (since 2.0). 2.2.4 is a security update: the app window is locked down so a harmful document can't reach the rest of your PC.
 
 ## Install
 
 1. Download **IHatePDF-Setup.exe** below, under *Assets* (about 26 MB).
 2. Run it. If Windows says *"Windows protected your PC"*, click **More info → Run anyway**. The installer isn't code-signed.
 3. It installs for your Windows account only (no administrator permission). Updating from 2.x installs over it. Coming from 1.x: uninstall 1.x first from *Settings → Apps*. Your saved files are never touched. It needs Microsoft Edge WebView2, which is part of Windows 10 and 11.
+
+## New in 2.2.4
+
+- **Content Security Policy.** The app window now only runs its own scripts: no outside scripts, no inline scripts, no plugins (`object-src 'none'`). Before, it had no policy at all.
+- **No global Tauri API in the page.** The page imports only the two calls it uses (`invoke`, `listen`), and the window is only allowed to listen to app events. It can no longer close or move windows or use the other built-in Tauri commands.
+- **Links:** the app may only open [devbhamaria.com](https://devbhamaria.com) and this repository in your browser (it could open any web address before).
+- **Files:** the Rust commands only read and write the app's own work folder (paths are resolved, so `..` or links can't lead outside it). "Show in folder" only works for files in Downloads\\IHatePDF. Share to phone only lists and shares files and folders you chose in its picker.
+- **Fixed:** "Show in folder" opened Documents instead of the file when the file name had a space (for example `report (2).pdf`).
+
+Changes since 2.2.3: [v2.2.3...v2.2.4](https://github.com/Burthcer/IHatePDF/compare/v2.2.3...v2.2.4).
 
 ## New in 2.2.3
 
@@ -29,7 +39,7 @@ Changes since 2.2.1: [v2.2.1...v2.2.2](https://github.com/Burthcer/IHatePDF/comp
 - **Split: overlaps and gaps are pointed out.** A page that goes into two parts (say part 2 changed to `5-12` while part 1 is `1-5`) gets both parts' colours and an amber "parts 1, 2" label, and each part's card says "Page 5 is also in part 1 (in both files)". Pages that are in no part are listed ("Not in any part (left out): 11-12").
 - A part that the app filled in but has no pages left says so instead of a generic range error.
 
-Changes since 2.2.0: [v2.2.0...v2.2.1](https://github.com/Burthcer/IHatePDF/compare/v2.2.0...v2.2.1). Earlier releases: [v2.2.2](https://github.com/Burthcer/IHatePDF/releases/tag/v2.2.2), [v2.2.1](https://github.com/Burthcer/IHatePDF/releases/tag/v2.2.1), [v2.2.0](https://github.com/Burthcer/IHatePDF/releases/tag/v2.2.0), [v2.1.0](https://github.com/Burthcer/IHatePDF/releases/tag/v2.1.0), [v2.0.0](https://github.com/Burthcer/IHatePDF/releases/tag/v2.0.0).
+Changes since 2.2.0: [v2.2.0...v2.2.1](https://github.com/Burthcer/IHatePDF/compare/v2.2.0...v2.2.1). Earlier releases: [v2.2.3](https://github.com/Burthcer/IHatePDF/releases/tag/v2.2.3), [v2.2.2](https://github.com/Burthcer/IHatePDF/releases/tag/v2.2.2), [v2.2.1](https://github.com/Burthcer/IHatePDF/releases/tag/v2.2.1), [v2.2.0](https://github.com/Burthcer/IHatePDF/releases/tag/v2.2.0), [v2.1.0](https://github.com/Burthcer/IHatePDF/releases/tag/v2.1.0), [v2.0.0](https://github.com/Burthcer/IHatePDF/releases/tag/v2.0.0).
 
 ## New in 2.2.0
 
@@ -56,12 +66,12 @@ Changes since 2.2.0: [v2.2.0...v2.2.1](https://github.com/Burthcer/IHatePDF/comp
 
 **In Rust:** Compress, Merge, Split, Organize pages, Rotate, Crop, Images to PDF (and Scan to PDF), PDF to JPG/PNG, Redact, Watermark, Page numbers, Sign, Repair (PDFium), Word, PowerPoint, Excel and HTML to PDF, PDF to PowerPoint, page previews and text reading (PDFium). Each falls back to the 1.4.0 engine for anything it can't handle, so a tool never does worse than before. Edit PDF, Forms, PDF/A, Protect, Unlock and Compare keep the 1.4.0 engines.
 
-## How 2.2.3 was tested
+## How 2.2.4 was tested
 
-- The desktop app built from this code: home, footer, Share, Split and Organize text checked on screen (the README screenshots were taken from it).
-- The desktop app built from this code: clicking the GitHub and devbhamaria.com buttons opens both in the default browser (Edge), and the app stays on its page.
-- Every tool end to end (`scripts/e2e/all-tools.mjs`) in the browser build, the installed app (Rust engine) and the phone build. The Split test now also checks that part 2 follows part 1 (`1-3` → `4`), that a typed part stops following, that an overlap is reported ("Page 2 is also in part 1"), and the named output (`test-multi_1_p1-2.pdf` + `Chapter two.pdf`).
-- The same suite on a phone-sized touch screen (Android emulator), plus real finger input: dragging a signature, a crop edge, a redaction box and an Edit PDF text block, and the reorder arrows.
-- `npm test` (conversion, editor and Word-picture suites).
+- The desktop app built from this code (release build): every tool end to end (`scripts/e2e/all-tools.mjs`), 27 of 29 with the two usual harness limits (Compress's 44 MB input is over the debug port's upload limit, so Compress was run with `scripts/e2e/tauri.mjs` instead and saved its result; autoSave waits for a browser download). No Content Security Policy errors in any tool.
+- `scripts/e2e/csp-probe.mjs` (new) against the app: no global Tauri API; an injected inline script is blocked; reading `C:\\Windows\\win.ini` or a `..` path through the output commands is refused; Share refuses files that weren't picked; opening example.com and closing the window from the page are refused.
+- "Show in folder" on a saved file with spaces in its name opens Downloads\\IHatePDF; a path outside it does nothing. The GitHub and devbhamaria.com buttons open in Edge.
+- The browser build: all 29 tools (`all-tools.mjs` with `vite preview`). `npm test`: 17, 33 and 5 passed.
+- Not tested: Share to phone with a real phone (Dev tests that by hand).
 
 Full log: [docs/testing/WINDOWS_TESTS.md](testing/WINDOWS_TESTS.md).

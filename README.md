@@ -13,7 +13,7 @@
 ![Runs offline](https://img.shields.io/badge/runs-100%25_offline-247a48?style=flat-square)
 [![License: MIT](https://img.shields.io/badge/license-MIT-171612?style=flat-square)](LICENSE)
 
-**New in [2.2.3](https://github.com/Burthcer/IHatePDF/releases/tag/v2.2.3):** the app's wording matches what it does: Share to phone offers Wi-Fi only, and the app says files are processed on this computer. Older versions: [all releases](https://github.com/Burthcer/IHatePDF/releases).
+**New in [2.2.4](https://github.com/Burthcer/IHatePDF/releases/tag/v2.2.4):** tighter security, so a harmful PDF or Word file can't reach the rest of your PC, and "Show in folder" works for file names with spaces. Older versions: [all releases](https://github.com/Burthcer/IHatePDF/releases).
 
 <br>
 
@@ -95,7 +95,7 @@ Password-protected PDFs work in every tool: you type the password once when you 
 
 Send files, or whole folders, from the PC to a phone on the same Wi-Fi or network (the internet isn't needed). Nothing is uploaded anywhere and no app is needed on the phone; it works with Android phones and iPhones.
 
-1. **Add what to share:** files, folders, or both (buttons or drag and drop).
+1. **Add what to share:** files, folders, or both, with the **Add files** and **Add folder** buttons.
 2. **Choose how long the QR code stays active:** 1, 5 or 10 minutes.
 3. **Scan the QR code with the phone's camera** and tap Download. With several items, the phone can download each one on its own or everything as one .zip; folders come as a .zip.
 
@@ -125,6 +125,7 @@ The original TypeScript engines are still inside as a safety net: when the Rust 
 Everything runs on your machine:
 - **The Rust core** does Compress, Merge, Split, Organize, Rotate, Crop, Redact, Watermark, Page numbers, Sign, Repair, Word / PowerPoint / Excel / HTML to PDF, PDF to PowerPoint and the Edit PDF engine. **PDFium** draws pages, thumbnails and PDF to JPG.
 - **TypeScript engines** ([pdf-lib](https://pdf-lib.js.org/), [pdf.js](https://mozilla.github.io/pdf.js/) in Web Workers) run when the Rust engine declines a job, for password-protected files, and for Protect, Unlock, Forms, PDF/A and the Compare word diff. The browser version of the app uses them alone.
+- **The app window is locked down.** A strict Content Security Policy (no outside scripts, no plugins), no global Tauri API in the page, and the only links it may open are devbhamaria.com and this repository. The Rust side only reads and writes the app's own work folder, saves into Downloads\\IHatePDF, and shares only files you chose in the picker.
 - **PowerPoint to PDF** is a DrawingML renderer (`crates/ihp-core/src/pptx`): theme and master inheritance, gradients, transparency, shadows, preset shapes, pictures (including SVG), tables, charts and the fonts installed on your PC.
 
 **The text editor** is a small PDF engine of its own (`src/features/editPdf/engine/`):

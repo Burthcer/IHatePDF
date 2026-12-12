@@ -1,3 +1,4 @@
+import { invoke as tauriInvoke, type InvokeArgs } from '@tauri-apps/api/core';
 /**
  * Compress in the desktop app's Rust engine (crates/ihp-core). Returns null (= use the TypeScript
  * worker) for anything the Rust engine can't fully handle: images it can't decode (JPEG 2000, CMYK,
@@ -10,7 +11,7 @@ import { inputBytes, onNativeProgress, stageInput, type NativeHandler } from '..
 /** Above this the TypeScript engine's lazy, streaming reader is the safer way to read the file. */
 const MAX_NATIVE_BYTES = 1024 * 1024 * 1024;
 
-const invoke = (cmd: string, args: unknown) => (globalThis as unknown as { __TAURI__: { core: { invoke: (c: string, a: unknown) => Promise<any> } } }).__TAURI__.core.invoke(cmd, args);
+const invoke = (cmd: string, args: InvokeArgs): Promise<any> => tauriInvoke(cmd, args);
 
 export const compressNative: NativeHandler = async (p: CompressPayload, ctx) => {
   if (inputBytes(p.fileBuffer) > MAX_NATIVE_BYTES) return null;
