@@ -278,7 +278,7 @@ pub(crate) fn f(v: f64) -> String {
 
 pub(crate) fn load(path: &Path) -> Result<Document> {
     let d = Document::load(path)?;
-    if d.is_encrypted() {
+    if d.is_encrypted() || d.trailer.has(b"Encrypt") {
         return Err(Error::Encrypted);
     }
     Ok(d)

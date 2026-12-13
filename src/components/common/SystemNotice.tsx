@@ -11,10 +11,10 @@ import { Notice } from '../ui';
 import { jobsRunning, memoryState, subscribeMemory, type MemoryState } from '../../services/memoryGuard';
 import { clearNotice, subscribeNotice } from '../../services/notices';
 
-function recoveredReason(): 'memory' | 'crash' | null {
+function recoveredReason(): 'memory' | 'system' | 'crash' | null {
   try {
     const r = new URLSearchParams(window.location.search).get('recovered');
-    return r === 'memory' || r === 'crash' ? r : null;
+    return r === 'memory' || r === 'system' || r === 'crash' ? r : null;
   } catch {
     return null;
   }
@@ -56,9 +56,11 @@ export const SystemNotice: React.FC = () => {
         </div>
       ) : recovered ? (
         <div className="relative">
-          <Notice tone="warn" title={recovered === 'memory' ? 'IHatePDF restarted to protect this PC' : 'IHatePDF recovered from a problem'}>
+          <Notice tone="warn" title={recovered !== 'crash' ? 'IHatePDF restarted to protect this PC' : 'IHatePDF recovered from a problem'}>
             {recovered === 'memory'
               ? `The last job needed more memory than IHatePDF may use on this PC (${gb(mem.budgetMB)} of ${gb(mem.totalMB)}), so it was stopped. Nothing was saved from it. Try again with other programs closed, or split the file into smaller parts first.`
+              : recovered === 'system'
+              ? 'Windows was running out of memory, so the job was stopped before the PC froze. Nothing was saved from it. Close other programs and try again.'
               : 'The window stopped working and was reloaded. The last job didn’t finish — please run it again.'}
           </Notice>
           <button aria-label="Dismiss" className="absolute top-2 right-2 text-muted hover:text-ink" onClick={() => setRecovered(null)}>

@@ -19,7 +19,7 @@ const isZip = (path) => readFileSync(path).subarray(0, 2).toString() === 'PK';
 
 const primary = (page, name) => page.getByRole('button', { name }).first();
 
-const TOOLS = {
+export const TOOLS = {
   async merge(page) {
     await upload(page, [COMPLEX, MULTI]);
     const r = await runAndDownload(page, /^Merge 2 files/, 'merge.pdf');
@@ -247,24 +247,28 @@ const TOOLS = {
   },
 };
 
-const only = process.argv.slice(2);
-const { browser, page, logs } = await launch();
-const rows = [];
-for (const [id, fn] of Object.entries(TOOLS)) {
-  if (only.length && !only.includes(id)) continue;
-  logs.length = 0;
-  const t0 = Date.now();
-  try {
-    if (id !== 'autoSave') await openTool(page, id);
-    const info = await fn(page);
-    rows.push({ tool: id, ok: '✓', info, secs: ((Date.now() - t0) / 1000).toFixed(1) });
-  } catch (e) {
-    await page.screenshot({ path: resolve(OUT, `fail-${id}.png`), fullPage: true }).catch(() => {});
-    rows.push({ tool: id, ok: '✗', info: String(e.message).split('\n')[0].slice(0, 160), secs: ((Date.now() - t0) / 1000).toFixed(1) });
+// Run as a script (combos.mjs only borrows the per-tool actions).
+if (process.argv[1]?.endsWith('all-tools.mjs')) {
+  const only = process.argv.slice(2);
+  const { browser, page, logs } = await launch();
+  if (process.env.E2E_ADB) page.setDefaultTimeout(150_000); // large uploads over the debug bridge are slow
+  const rows = [];
+  for (const [id, fn] of Object.entries(TOOLS)) {
+    if (only.length && !only.includes(id)) continue;
+    logs.length = 0;
+    const t0 = Date.now();
+    try {
+      if (id !== 'autoSave') await openTool(page, id);
+      const info = await fn(page);
+      rows.push({ tool: id, ok: '✓', info, secs: ((Date.now() - t0) / 1000).toFixed(1) });
+    } catch (e) {
+      await page.screenshot({ path: resolve(OUT, `fail-${id}.png`), fullPage: true }).catch(() => {});
+      rows.push({ tool: id, ok: '✗', info: String(e.message).split('\n')[0].slice(0, 160), secs: ((Date.now() - t0) / 1000).toFixed(1) });
+    }
+    const errs = logs.filter((l) => !/favicon|DevTools/.test(l));
+    if (errs.length) rows[rows.length - 1].console = errs.slice(0, 2).join(' ; ').slice(0, 200);
   }
-  const errs = logs.filter((l) => !/favicon|DevTools/.test(l));
-  if (errs.length) rows[rows.length - 1].console = errs.slice(0, 2).join(' ; ').slice(0, 200);
+  console.table(rows);
+  await browser.close();
+  process.exit(rows.some((r) => r.ok !== '✓') ? 1 : 0);
 }
-console.table(rows);
-await browser.close();
-process.exit(rows.some((r) => r.ok !== '✓') ? 1 : 0);

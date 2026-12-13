@@ -55,7 +55,7 @@ export const OfficeToPdfView: React.FC<OfficeToPdfViewProps> = ({ toolId, accept
       onRemoveFile={() => setFiles([])}
       {...runner.layout}
       onReset={undefined}
-      resultNote={runner.result?.pageCount ? `${runner.result.pageCount} pages` : undefined}
+      resultNote={runner.result?.pageCount ? `${runner.result.pageCount} page${runner.result.pageCount === 1 ? '' : 's'}` : undefined}
       actionButtonLabel="Convert again"
       onExecuteAction={() => void convert(file)}
       emptyState={

@@ -8,6 +8,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, Download, FolderOpen, Pencil } from 'lucide-react';
 import { Button, cn } from '../ui';
+import { comboSink } from '../../services/comboSink';
 import { AUTOSAVE_SECONDS, cleanFileName, splitFileName } from '../../services/fileNames';
 
 type Phase = 'counting' | 'renaming' | 'paused' | 'saved';
@@ -26,7 +27,8 @@ interface AutoSaveProps {
 export const AutoSave: React.FC<AutoSaveProps> = ({ fileName, onSave, autoStart = true, className }) => {
   const { base, ext } = splitFileName(fileName);
   const [phase, setPhase] = useState<Phase>(autoStart ? 'counting' : 'paused');
-  const [left, setLeft] = useState(AUTOSAVE_SECONDS);
+  // Inside a combo the result moves on at once.
+  const [left, setLeft] = useState(comboSink() ? 0 : AUTOSAVE_SECONDS);
   const [name, setName] = useState(base);
   const [savedAs, setSavedAs] = useState<string | null>(null);
   const [savedPath, setSavedPath] = useState<string | null>(null);

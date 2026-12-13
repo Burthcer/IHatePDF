@@ -41,3 +41,6 @@ src-tauri/gen
 src-tauri/resources/pdfium.dll
 
 crates/ihp-core/target
+
+# Ready-to-send files for the IHatePDF Pro build (contain client drawings: never commit)
+deliverables/

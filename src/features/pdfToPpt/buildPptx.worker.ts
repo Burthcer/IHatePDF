@@ -32,6 +32,7 @@ import type {
   OfficeConversionResult,
   WorkerIncomingMessage,
 } from '../../types/worker';
+import { pieces, type Para } from '../pdfToWord/layout';
 
 const PT_TO_IN = 1 / 72;
 
@@ -73,6 +74,46 @@ function groupIntoLines(items: PositionedTextItem[], pageHeightPt: number): Text
   return lines;
 }
 
+/** One text box: the PDF's own lines, each word with its font, colour and weight. */
+function addStyled(slide: pptxgen.Slide, para: Para) {
+  const runs = para.lines.flatMap((line, li) => {
+    const parts = pieces({ lines: [line] });
+    return parts.map((p, i) => ({
+      text: p.tab ? '\t' : p.text,
+      options: {
+        fontFace: p.run.font,
+        fontSize: Math.round(p.run.size * 2) / 2,
+        color: p.run.color,
+        bold: p.run.bold,
+        italic: p.run.italic,
+        superscript: p.script === 'super',
+        subscript: p.script === 'sub',
+        ...(p.run.link && { hyperlink: { url: p.run.link } }),
+        breakLine: i === parts.length - 1 && li < para.lines.length - 1,
+      },
+    }));
+  });
+  const width = para.box.x1 - para.box.x0;
+  const slack = Math.max(12, width * 0.08);
+  const shift = para.align === 'center' ? slack / 2 : para.align === 'right' ? slack : 0;
+  const tabStops = para.lines.flatMap((l) => l.segs.slice(1).map((seg) => ({ position: (seg.x0 - para.box.x0) * PT_TO_IN })));
+  slide.addText(runs, {
+    ...(tabStops.length && { tabStops }),
+    x: (para.box.x0 - shift) * PT_TO_IN,
+    y: para.top * PT_TO_IN,
+    w: (width + slack) * PT_TO_IN,
+    h: para.pitch * para.lines.length * PT_TO_IN,
+    align: para.align === 'justify' ? 'justify' : para.align,
+    valign: 'top',
+    margin: 0,
+    wrap: para.align !== 'left',
+    lineSpacing: Math.round(para.pitch * 10) / 10,
+    paraSpaceBefore: 0,
+    paraSpaceAfter: 0,
+    fit: 'none',
+  });
+}
+
 /**
  * Builds a .pptx from rendered page images + positioned text. Plain
  * exported function (no Worker/`self` dependency) so it's directly
@@ -83,7 +124,8 @@ export async function buildPptxFromPages(
   pageText: PositionedPageText[] | undefined,
   fileName: string,
   onProgress?: (progress: number, stage: string) => void,
-  textBoxes?: PptTextBox[][]
+  textBoxes?: PptTextBox[][],
+  styled?: Para[][]
 ): Promise<OfficeConversionResult> {
   if (!slides || slides.length === 0) {
     throw new Error('No rendered pages provided to build a presentation from.');
@@ -111,7 +153,9 @@ export async function buildPptxFromPages(
     });
 
     const boxes = textBoxes?.[idx];
-    if (boxes) {
+    if (styled) {
+      for (const p of styled[idx]) addStyled(s, p);
+    } else if (boxes) {
       for (const b of boxes) {
         s.addText(
           b.lines.map((line, li) => ({ text: line, options: { breakLine: li < b.lines.length - 1 } })),
@@ -182,7 +226,8 @@ if (typeof self !== 'undefined') self.addEventListener('message', async (event: 
         const msg: WorkerIncomingMessage = { type: 'PROGRESS', payload: { id, progress, stage } };
         self.postMessage(msg);
       },
-      payload.textBoxes
+      payload.textBoxes,
+      payload.styled
     );
     const responseMsg: WorkerIncomingMessage<OfficeConversionResult> = {
       type: 'RESPONSE',

@@ -1,7 +1,7 @@
 {
   "name": "ihatepdf",
   "private": true,
-  "version": "2.2.3",
+  "version": "2.3.0",
   "description": "IHatePDF - offline PDF tools: a Tauri app with a Rust core.",
   "author": "IHatePDF",
   "type": "module",
@@ -9,7 +9,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "tsx scripts/verify-conversions.ts && tsx scripts/test-editor-and-tools.ts && tsx scripts/test-docx-images.ts",
+    "test": "tsx scripts/verify-conversions.ts && tsx scripts/test-editor-and-tools.ts && tsx scripts/test-docx-images.ts && tsx scripts/test-staged-inputs.ts",
     "preview": "vite preview",
     "build:exe": "npm run build && node scripts/build-exe.mjs",
     "predev": "node scripts/copy-pdfjs-assets.mjs",

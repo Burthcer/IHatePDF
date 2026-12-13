@@ -2537,7 +2537,7 @@ fn family_face(font_name: &str, family: Family) -> String {
 /// Per page, the paragraphs as PowerPoint text boxes (same fields as `PptTextBox` in src/types/worker.ts).
 pub fn ppt_text_boxes(input: &Path, progress: &mut dyn FnMut(u8, &str)) -> Result<Value, String> {
     let doc = Document::load(input).map_err(|e| format!("Couldn't read the PDF: {e}"))?;
-    if doc.is_encrypted() {
+    if doc.is_encrypted() || doc.trailer.has(b"Encrypt") {
         return Err("encrypted PDF".into());
     }
     let pages = doc.get_pages();

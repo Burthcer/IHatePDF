@@ -69,7 +69,7 @@ fn page_ids(doc: &Document) -> Vec<ObjectId> {
 
 fn load(path: &Path) -> Result<Document> {
     let doc = Document::load(path)?;
-    if doc.is_encrypted() {
+    if doc.is_encrypted() || doc.trailer.has(b"Encrypt") {
         return Err(Error::Encrypted);
     }
     Ok(doc)

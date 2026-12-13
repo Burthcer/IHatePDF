@@ -1,12 +1,25 @@
-# IHatePDF v2.2.3
+# IHatePDF v2.3.0
 
-The desktop app on **Tauri** with a **Rust core** (since 2.0). 2.2.3 brings the app's own wording up to date.
+The desktop app on **Tauri** with a **Rust core** (since 2.0). 2.3.0 keeps the layout in conversions and adds Combos.
 
 ## Install
 
 1. Download **IHatePDF-Setup.exe** below, under *Assets* (about 26 MB).
 2. Run it. If Windows says *"Windows protected your PC"*, click **More info → Run anyway**. The installer isn't code-signed.
 3. It installs for your Windows account only (no administrator permission). Updating from 2.x installs over it. Coming from 1.x: uninstall 1.x first from *Settings → Apps*. Your saved files are never touched. It needs Microsoft Edge WebView2, which is part of Windows 10 and 11.
+
+## New in 2.3.0
+
+**Please update if you use Protect.** Files locked with the app's own Protect tool (up to 2.2.3) were not recognised as locked: Compress could save an empty file and Merge could leave their pages out, both reporting success. The originals were never changed.
+
+- **PDF to Word** was rebuilt. It gives editable text that keeps fonts, sizes, colors, underline, lists, tables with their shading, columns, headers, footers and pictures, instead of losing the layout.
+- **Word to PDF** was rebuilt. Bullets, numbering, headers, footers, theme fonts, tables and pictures come out as in Word.
+- **PDF to PowerPoint** keeps bold, italic, color and fonts inside each text box.
+- **Combos:** run one tool and continue in the next with the result, each step with its full screen. Five ready made, or pick your own pair.
+- **Images to PDF** can split into several PDFs. **Compress** also takes pictures, Word, Excel and PowerPoint files, several at once. **HEIC** photos work. Recent tools sit above the list, and screens animate.
+- Also fixed: a damaged .xlsx became a page of garbage, unreadable pictures showed no message.
+
+Scanned PDFs still convert to pictures of the pages: there is no text recognition yet.
 
 ## New in 2.2.3
 

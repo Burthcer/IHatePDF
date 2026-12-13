@@ -6,7 +6,7 @@
  */
 
 import type { PdfInput, ProcessedPdfResult } from '../types/worker';
-import { inputBytes, onNativeProgress, stageInput, type NativeHandler } from './nativeWorker';
+import { hasInlineEncrypt, inputBytes, onNativeProgress, stageAll, type NativeHandler } from './nativeWorker';
 
 /** Bigger inputs stay with the TypeScript engine's lazy, streaming reader. */
 export const MAX_NATIVE_BYTES = 1024 * 1024 * 1024;
@@ -25,17 +25,20 @@ export function nativeTool<P>(spec: NativeToolSpec<P>): NativeHandler {
   return async (p: P, ctx) => {
     const inputs = spec.inputs(p);
     if (inputs.reduce((n, i) => n + inputBytes(i), 0) > MAX_NATIVE_BYTES) return null;
+    for (const i of inputs) if (await hasInlineEncrypt(i)) return null;
     const desktop = window.ihpDesktop!;
     const id = crypto.randomUUID();
     ctx.progress(2, 'Preparing...');
-    const staged: string[] = [];
+    let release = () => {};
     let r: { path: string; size: number; pages: number; fileName: string | null };
     const stop = await onNativeProgress(id, ctx.progress);
     try {
-      for (const i of inputs) staged.push(await stageInput(i));
-      r = await tauri().core.invoke('run_tool', { id, tool: spec.tool, inputs: staged, args: spec.args?.(p) ?? {} });
+      const staged = await stageAll(inputs);
+      release = staged.release;
+      r = await tauri().core.invoke('run_tool', { id, tool: spec.tool, inputs: staged.paths, args: spec.args?.(p) ?? {} });
     } finally {
       stop();
+      release();
     }
     if (ctx.signal.aborted) {
       void desktop.output.discard(r.path);

@@ -15,21 +15,30 @@ interface ScanToPdfViewProps {
   onBack: () => void;
 }
 
+// Pages are kept as JPEG files, never as decoded pixels: 100+ added photos used to take gigabytes and close the phone app.
 interface Shot {
   id: string;
-  source: ImageBitmap;
+  source: Blob;
+  width: number;
+  height: number;
   quad: Point[];
   rotation: number;
   filter: ScanFilter;
-  url: string;
-  bytes: ArrayBuffer;
+  url: string; // small preview
+  out: Blob; // the finished page
 }
 
 const MAX_SIDE = 2400;
+const THUMB_SIDE = 480;
 const W = Math.min(560, window.innerWidth - 32); // shot editor width, fits phone screens
 
-async function renderShot(shot: Omit<Shot, 'url' | 'bytes'>): Promise<{ url: string; bytes: ArrayBuffer }> {
-  let canvas = warpQuad(shot.source, shot.quad);
+const toJpeg = (canvas: HTMLCanvasElement, quality: number) =>
+  new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('Could not encode the page.'))), 'image/jpeg', quality));
+
+async function renderShot(shot: Omit<Shot, 'url' | 'out'>): Promise<{ url: string; out: Blob }> {
+  const bitmap = await createImageBitmap(shot.source);
+  let canvas = warpQuad(bitmap, shot.quad);
+  bitmap.close();
   if (shot.rotation % 360) {
     const r = document.createElement('canvas');
     const turned = shot.rotation % 180 !== 0;
@@ -39,21 +48,37 @@ async function renderShot(shot: Omit<Shot, 'url' | 'bytes'>): Promise<{ url: str
     ctx.translate(r.width / 2, r.height / 2);
     ctx.rotate((shot.rotation * Math.PI) / 180);
     ctx.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
+    canvas.width = 0;
     canvas = r;
   }
   applyFilter(canvas, shot.filter);
-  const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', shot.filter === 'document' ? 0.8 : 0.88));
-  if (!blob) throw new Error('Could not encode the page.');
-  return { url: memoryManager.registerUrl(URL.createObjectURL(blob)), bytes: await blob.arrayBuffer() };
+  const out = await toJpeg(canvas, shot.filter === 'document' ? 0.8 : 0.88);
+  const thumb = document.createElement('canvas');
+  const k = Math.min(1, THUMB_SIDE / Math.max(canvas.width, canvas.height));
+  thumb.width = Math.max(1, Math.round(canvas.width * k));
+  thumb.height = Math.max(1, Math.round(canvas.height * k));
+  thumb.getContext('2d')!.drawImage(canvas, 0, 0, thumb.width, thumb.height);
+  canvas.width = 0;
+  const url = memoryManager.registerUrl(URL.createObjectURL(await toJpeg(thumb, 0.8)));
+  thumb.width = 0;
+  return { url, out };
 }
 
-async function bitmapFrom(source: CanvasImageSource | Blob): Promise<ImageBitmap> {
-  const bmp = source instanceof Blob ? await createImageBitmap(source, { imageOrientation: 'from-image' }) : await createImageBitmap(source);
+/** A photo or camera frame as an upright JPEG no longer than MAX_SIDE, with its size. */
+async function sourceFrom(input: CanvasImageSource | Blob): Promise<{ source: Blob; width: number; height: number }> {
+  const bmp = input instanceof Blob ? await createImageBitmap(input, { imageOrientation: 'from-image' }) : await createImageBitmap(input);
   const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
-  if (scale === 1) return bmp;
-  const out = await createImageBitmap(bmp, { resizeWidth: Math.round(bmp.width * scale), resizeHeight: Math.round(bmp.height * scale), resizeQuality: 'high' });
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bmp.width * scale);
+  canvas.height = Math.round(bmp.height * scale);
+  const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
   bmp.close();
-  return out;
+  const { width, height } = canvas;
+  const source = await toJpeg(canvas, 0.92);
+  canvas.width = 0;
+  return { source, width, height };
 }
 
 function fullQuad(w: number, h: number): Point[] {
@@ -71,21 +96,28 @@ function CornerEditor({ shot, onDone, onCancel }: { shot: Shot; onDone: (quad: P
   const [rotation, setRotation] = useState(shot.rotation);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragging = useRef<number | null>(null);
-  const scale = W / shot.source.width;
-  const H = shot.source.height * scale;
+  const scale = W / shot.width;
+  const H = shot.height * scale;
 
   useEffect(() => {
     const c = canvasRef.current!;
     c.width = W;
     c.height = H;
-    c.getContext('2d')!.drawImage(shot.source, 0, 0, W, H);
+    let gone = false;
+    void createImageBitmap(shot.source).then((bmp) => {
+      if (!gone) c.getContext('2d')!.drawImage(bmp, 0, 0, W, H);
+      bmp.close();
+    });
+    return () => {
+      gone = true;
+    };
   }, [shot.source, H]);
 
   const move = (e: React.PointerEvent) => {
     if (dragging.current === null) return;
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const x = Math.max(0, Math.min(shot.source.width, (e.clientX - r.left) / scale));
-    const y = Math.max(0, Math.min(shot.source.height, (e.clientY - r.top) / scale));
+    const x = Math.max(0, Math.min(shot.width, (e.clientX - r.left) / scale));
+    const y = Math.max(0, Math.min(shot.height, (e.clientY - r.top) / scale));
     setQuad((q) => q.map((p, i) => (i === dragging.current ? { x, y } : p)));
   };
 
@@ -131,7 +163,7 @@ function CornerEditor({ shot, onDone, onCancel }: { shot: Shot; onDone: (quad: P
         <Button size="sm" icon={<RotateCw className="w-3.5 h-3.5" />} onClick={() => setRotation((r) => (r + 90) % 360)}>
           Rotate
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => setQuad(fullQuad(shot.source.width, shot.source.height))}>
+        <Button size="sm" variant="ghost" onClick={() => setQuad(fullQuad(shot.width, shot.height))}>
           Whole image
         </Button>
       </div>
@@ -166,8 +198,12 @@ export const ScanToPdfView: React.FC<ScanToPdfViewProps> = ({ onBack }) => {
     }
   };
 
-  const addShot = async (source: ImageBitmap) => {
-    const base = { id: crypto.randomUUID(), source, quad: fullQuad(source.width, source.height), rotation: 0, filter: defaultFilter };
+  const [unreadable, setUnreadable] = useState(0);
+  const [adding, setAdding] = useState<string | null>(null);
+
+  const addShot = async (input: CanvasImageSource | Blob) => {
+    const img = await sourceFrom(input);
+    const base = { id: crypto.randomUUID(), ...img, quad: fullQuad(img.width, img.height), rotation: 0, filter: defaultFilter };
     const rendered = await renderShot(base);
     setShots((s) => [...s, { ...base, ...rendered }]);
     runner.reset();
@@ -177,17 +213,17 @@ export const ScanToPdfView: React.FC<ScanToPdfViewProps> = ({ onBack }) => {
   const capture = async () => {
     const v = videoRef.current;
     if (!v || !v.videoWidth) return;
-    await addShot(await bitmapFrom(v));
+    await addShot(v);
   };
 
   const execute = () => {
-    const images = shots.map((s) => ({ bytes: s.bytes.slice(0), type: 'jpg' as const }));
+    const images = shots.map((s) => ({ bytes: s.out, type: 'jpg' as const }));
     const payload: ImagesToPdfPayload = { images, orientation: 'auto', margin: 'none', pageSize: 'a4', fileName: 'scan' };
-    void runner.run('IMAGES_TO_PDF', payload, images.map((i) => i.bytes));
+    void runner.run('IMAGES_TO_PDF', payload);
   };
 
   const editingShot = shots.find((s) => s.id === editing);
-  const pseudo: PDFFile[] = shots.map((s, i) => ({ id: s.id, name: `Page ${i + 1}`, size: s.bytes.byteLength, pageCount: 1, data: new Blob([s.bytes]), previewUrls: [s.url] }));
+  const pseudo: PDFFile[] = shots.map((s, i) => ({ id: s.id, name: `Page ${i + 1}`, size: s.out.size, pageCount: 1, data: s.out, previewUrls: [s.url] }));
 
   const cameraPanel = (
     <Panel className="p-4 space-y-3">
@@ -195,6 +231,8 @@ export const ScanToPdfView: React.FC<ScanToPdfViewProps> = ({ onBack }) => {
         {stream ? <video ref={(el) => { videoRef.current = el; if (el && el.srcObject !== stream) el.srcObject = stream; }} autoPlay playsInline muted className="w-full h-full object-contain" /> : <Camera className="w-10 h-10 text-muted" />}
       </div>
       {cameraError && <Notice tone="warn">{cameraError}</Notice>}
+      {adding && <p className="text-xs text-muted">{adding}</p>}
+      {unreadable > 0 && <Notice tone="warn">{unreadable} photo{unreadable === 1 ? '' : 's'} couldn’t be read.</Notice>}
       <div className="flex flex-wrap gap-2">
         {stream ? (
           <>
@@ -220,7 +258,12 @@ export const ScanToPdfView: React.FC<ScanToPdfViewProps> = ({ onBack }) => {
           onChange={async (e) => {
             const list = Array.from(e.target.files ?? []);
             e.target.value = '';
-            for (const f of list) await addShot(await bitmapFrom(f));
+            setUnreadable(0);
+            for (const [i, f] of list.entries()) {
+              setAdding(`Adding photo ${i + 1} of ${list.length}…`);
+              await addShot(f).catch(() => setUnreadable((n) => n + 1));
+            }
+            setAdding(null);
           }}
         />
       </div>
@@ -250,7 +293,7 @@ export const ScanToPdfView: React.FC<ScanToPdfViewProps> = ({ onBack }) => {
         {shots.map((s, i) => (
           <div key={s.id} className="group relative bg-panel border border-line rounded p-2">
             <button type="button" className="block w-full aspect-[3/4] bg-sunken overflow-hidden" onClick={() => setEditing(s.id)} title="Adjust corners and look">
-              <img src={s.url} alt="" className="w-full h-full object-contain" />
+              <img src={s.url} alt="" loading="lazy" className="w-full h-full object-contain" />
             </button>
             <div className="flex items-center justify-between mt-1.5">
               <span className="font-mono text-2xs text-muted">{i + 1}</span>

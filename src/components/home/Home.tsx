@@ -7,6 +7,8 @@ import { useFileIngestion, RejectedFilesNotice } from '../../hooks/useFileIngest
 import { Button, IconButton, Kbd, cn, formatBytes } from '../ui';
 import { usePdfRenderer } from '../../hooks/usePdfRenderer';
 import type { PDFFile, ToolMetadata, ToolType } from '../../types/pdf';
+import { COMBOS } from '../../features/combos/presets';
+import { addRecent, readRecent } from '../../services/recent';
 
 interface HomeProps {
   onOpenTool: (id: ToolType, files?: PDFFile[]) => void;
@@ -34,6 +36,18 @@ function ToolRow({ tool, onClick }: { tool: ToolMetadata; onClick: () => void })
       <span className="min-w-0">
         <span className="block text-sm font-medium leading-snug">{tool.title}</span>
         <span className="block text-xs text-muted leading-snug mt-0.5">{tool.description}</span>
+      </span>
+    </button>
+  );
+}
+
+function ComboRow({ title, body, icon: Icon, onClick }: { title: string; body: string; icon: React.ElementType; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="group w-full text-left flex items-start gap-3 px-3 py-2.5 -mx-3 rounded hover:bg-hover focus-visible:bg-hover transition-colors">
+      <Icon className="w-[18px] h-[18px] mt-0.5 shrink-0 text-muted group-hover:text-accent transition-colors" strokeWidth={1.75} />
+      <span className="min-w-0">
+        <span className="block text-sm font-medium leading-snug">{title}</span>
+        <span className="block text-xs text-muted leading-snug mt-0.5">{body}</span>
       </span>
     </button>
   );
@@ -73,7 +87,7 @@ function FileChooser({ files, onPick, onCancel }: { files: PDFFile[]; onPick: (i
           ))}
           {files.length > 4 && <p className="text-xs text-muted">+ {files.length - 4} more</p>}
           <p className="font-mono text-2xs text-muted">
-            {formatBytes(files.reduce((n, f) => n + f.size, 0))} · {totalPages || '?'} pages
+            {formatBytes(files.reduce((n, f) => n + f.size, 0))} · {totalPages || '?'} page{totalPages === 1 ? '' : 's'}
           </p>
         </div>
         <Button size="sm" variant="ghost" icon={<X className="w-3.5 h-3.5" />} onClick={onCancel} className="-ml-2">
@@ -110,7 +124,14 @@ function FileChooser({ files, onPick, onCancel }: { files: PDFFile[]; onPick: (i
   );
 }
 
-export const Home: React.FC<HomeProps> = ({ onOpenTool }) => {
+export const Home: React.FC<HomeProps> = ({ onOpenTool: openTool }) => {
+  const onOpenTool = (id: ToolType, withFiles?: PDFFile[]) => {
+    addRecent(id);
+    openTool(id, withFiles);
+  };
+  const recent = readRecent()
+    .map((id) => TOOLS.find((t) => t.id === id && t.id !== 'share'))
+    .filter((t): t is ToolMetadata => !!t);
   const [query, setQuery] = useState('');
   const [files, setFiles] = useState<PDFFile[]>([]);
   const [windowDrag, setWindowDrag] = useState(false);
@@ -171,7 +192,7 @@ export const Home: React.FC<HomeProps> = ({ onOpenTool }) => {
   const firstMatch = filtered[0];
 
   return (
-    <div className="max-w-[1400px] mx-auto px-4 sm:px-6">
+    <div key="home" className="screen-home max-w-[1400px] mx-auto px-4 sm:px-6">
       {windowDrag && (
         <div className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center bg-paper/80 border-2 border-dashed border-accent m-2 rounded-md">
           <p className="text-lg font-medium">Drop PDFs to get started</p>
@@ -208,6 +229,17 @@ export const Home: React.FC<HomeProps> = ({ onOpenTool }) => {
               <RejectedFilesNotice rejected={rejected} onDismiss={clearRejected} />
             </div>
           </section>
+
+          {!query && recent.length > 0 && (
+            <section className="flex flex-wrap items-center gap-2 pt-6">
+              <span className="label-mono mr-1">Recent</span>
+              {recent.map((t) => (
+                <Button key={t.id} size="sm" onClick={() => onOpenTool(t.id)} icon={React.createElement(toolIcon(t), { className: 'w-4 h-4 text-accent', strokeWidth: 1.75 })}>
+                  {t.title}
+                </Button>
+              ))}
+            </section>
+          )}
 
           <section className="py-8">
             <div className="flex items-center gap-3 mb-8">
@@ -263,6 +295,16 @@ export const Home: React.FC<HomeProps> = ({ onOpenTool }) => {
                     </div>
                   );
                 })}
+              </div>
+            )}
+            {!query && (
+              <div className="mt-10">
+                <h2 className="label-mono pb-2 mb-3 border-b border-line">Combos · Beta</h2>
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-12">
+                  {COMBOS.map((c) => (
+                    <ComboRow key={c.id} title={c.title} body={c.body} icon={c.icon} onClick={() => (window.location.hash = `#/combo/${c.id}`)} />
+                  ))}
+                </div>
               </div>
             )}
           </section>

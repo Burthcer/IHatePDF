@@ -114,7 +114,7 @@ export function useFileIngestion(options: IngestOptions = {}) {
     try {
       for (const file of files) {
         if (!(await validatePdfHeader(file))) {
-          bad.push(`${file.name} (not a PDF)`);
+          bad.push(`${file.name} (${file.size ? 'not a PDF' : 'empty, or it couldn’t be read'})`);
           continue;
         }
         // The File stays a handle to the file on disk; nothing is read into memory here.
@@ -215,7 +215,7 @@ export function useFileIngestion(options: IngestOptions = {}) {
           to open it — it’s only used here, to decrypt the file in this tab.
         </p>
         <Field label="Password">
-          <input type="password" className="input" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
+          <input type="password" className="input" aria-label="Password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
         </Field>
         {passwordReq?.error && <Notice tone="error">{passwordReq.error}</Notice>}
       </form>

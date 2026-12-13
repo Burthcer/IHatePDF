@@ -7,7 +7,7 @@
 
 mod chart;
 mod color;
-mod fontsys;
+pub(crate) mod fontsys;
 mod geom;
 mod model;
 mod render;

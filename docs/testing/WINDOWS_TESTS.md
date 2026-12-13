@@ -91,6 +91,14 @@ Manual checks that need Dev at the laptop: the SmartScreen "More info → Run an
 
 ## Runs
 
+### 2026-12-13 · v2.3.0: conversions rebuilt, Combos on the tools' own screens
+
+**Conversions against Microsoft Office's own output** (`scripts/fidelity/`; "look" = likeness of blurred pages), before → after: PDF → Word 41–90% → 88–99%; Word → PDF 62–89% → 88–100%; PDF → PowerPoint 87–98% → 87–99% with styling kept. PowerPoint and Excel to PDF unchanged (88–100%, 91%). Scanned PDFs still become pictures (no text recognition).
+
+**Combos** (`scripts/e2e/combos.mjs`): every tool as a first step (19) and as a second step (18), driven the same way as alone, plus the presets and the saved pairs: all pass.
+
+**Fixed:** files locked by the app's own Protect (up to 2.2.3) were not seen as locked: Compress saved an empty file and Merge dropped their pages; a damaged .xlsx became a page of garbage; unreadable pictures showed no message; the memory restart notice blamed the job when Windows itself was low.
+
 ### 2026-11-19 (night) · v2.2.1 (Split follow-on parts, overlaps), installed CI build
 
 Released from `main` (PR #15, run 44524940735). Installer (27.7 MB) in `PropPres\_installers\v2.2.1` (2.2.0's moved to `archive`); uninstalled 2.2.0, installed 2.2.1 silently: one entry, DisplayVersion 2.2.1.

@@ -43,32 +43,34 @@ export async function openTool(page, id) {
 }
 
 export async function upload(page, files, nth = 0) {
+  if (page.ihpSkipUpload) return; // a combo's later step: the file is already open
+  if (process.env.E2E_ADB) page.ihpBefore = phoneFiles();
   const input = page.locator('input[type=file]').nth(nth);
   await input.setInputFiles(files);
 }
 
 /** Clicks the primary action, waits for the result, saves it ("Save now" skips the auto-save countdown). */
+/** Thrown when a combo's earlier step has passed its result on. */
+export class Handoff extends Error {}
+
 export async function runAndDownload(page, actionName, outName, timeout = 180_000) {
+  if (page.ihpHandoff) {
+    if (actionName) await page.getByRole('button', { name: actionName }).first().click();
+    else await page.getByRole('button', { name: /^Convert$/ }).click({ timeout: 8000 }).catch(() => {});
+    await page.getByText(`Step ${page.ihpHandoff} of`).waitFor({ timeout });
+    throw new Handoff('handed on');
+  }
+  const r = await download(page, actionName, outName, timeout);
+  page.ihpSaved = r;
+  return r;
+}
+
+async function download(page, actionName, outName, timeout) {
+  if (process.env.E2E_ADB) return runOnPhone(page, actionName, outName, timeout);
   if (actionName) await page.getByRole('button', { name: actionName }).first().click();
   const save = page.getByRole('button', { name: /^Save now$/ }).first();
   const err = page.getByText('That didn’t work');
   await Promise.race([save.waitFor({ timeout }), err.waitFor({ timeout }).then(async () => { throw new Error('Tool error: ' + (await page.locator('aside').innerText())); })]);
-  if (process.env.E2E_ADB) {
-    // Android: the app saves into Download/IHatePDF on the phone; pull the new file and delete it there.
-    const adb = (...a) => execFileSync(process.env.E2E_ADB, a, { encoding: 'utf8' });
-    const dir = '/sdcard/Download/IHatePDF';
-    const ls = () => adb('shell', 'ls', dir).split('\n').map((x) => x.trim()).filter(Boolean);
-    const before = new Set((() => { try { return ls(); } catch { return []; } })());
-    await save.click();
-    let fresh = [];
-    for (let i = 0; i < 150 && !fresh.length; i++) { fresh = ls().filter((n) => !before.has(n)); if (!fresh.length) await page.waitForTimeout(200); }
-    if (!fresh.length) throw new Error('Nothing was saved to ' + dir);
-    await page.waitForTimeout(300);
-    const path = resolve(OUT, outName ?? fresh[0]);
-    adb('pull', `${dir}/${fresh[0]}`, path);
-    for (const f of fresh) adb('shell', `rm '${dir}/${f}'`);
-    return { path, size: statSync(path).size, suggested: fresh[0] };
-  }
   if (CDP) {
     // The desktop app saves into Downloads/IHatePDF (no download event): pick up the new file and remove it there.
     const before = new Set(readdirSync(SAVE_DIR));
@@ -87,4 +89,55 @@ export async function runAndDownload(page, actionName, outName, timeout = 180_00
   const path = resolve(OUT, outName ?? download.suggestedFilename());
   await download.saveAs(path);
   return { path, size: statSync(path).size, suggested: download.suggestedFilename() };
+}
+
+export const PHONE_DIR = '/sdcard/Download/IHatePDF';
+export const adb = (...a) => execFileSync(process.env.E2E_ADB, a, { encoding: 'utf8' });
+// Without E2E_ADB the "phone" is this PC: the desktop app saves into Downloads/IHatePDF (the v14 and combo tests run on both).
+export function phoneFiles() {
+  if (!process.env.E2E_ADB) return readdirSync(SAVE_DIR);
+  try {
+    return adb('shell', 'ls', PHONE_DIR).split(String.fromCharCode(10)).map((x) => x.trim()).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+/** Pulls a saved file off the phone and removes it there. */
+export function takePhoneFile(name, outName) {
+  const path = resolve(OUT, outName ?? name);
+  if (!process.env.E2E_ADB) {
+    copyFileSync(join(SAVE_DIR, name), path);
+    rmSync(join(SAVE_DIR, name), { force: true });
+    return { path, size: statSync(path).size, suggested: name };
+  }
+  adb('pull', `${PHONE_DIR}/${name}`, path);
+  adb('shell', `rm '${PHONE_DIR}/${name}'`);
+  return { path, size: statSync(path).size, suggested: name };
+}
+
+/** Android app 1.4+: the result saves itself as soon as the tool finishes. */
+async function runOnPhone(page, actionName, outName, timeout) {
+  // Without a button to press the tool may already have saved (Markdown): take whatever is there.
+  // With no button to press the tool may have saved already: compare with what was there before the files were picked.
+  const before = new Set(actionName ? phoneFiles() : (page.ihpBefore ?? []));
+  if (actionName) await page.getByRole('button', { name: actionName }).first().click();
+  else {
+    // Office converters wait for Convert; Markdown runs by itself.
+    const convert = page.getByRole('button', { name: /^Convert$/ });
+    // (Markdown shows a disabled Convert while it reads, then saves on its own.)
+    await convert.click({ timeout: 5000 }).catch(() => {});
+  }
+  const done = page.getByText(/^Saved as/).first();
+  const err = page.getByText('That didn’t work');
+  const download = page.getByRole('button', { name: /^Download$/ }).first();
+  await Promise.race([done.waitFor({ timeout }), err.waitFor({ timeout }).then(() => { throw new Error('Tool error'); }), ...(actionName ? [] : [download.waitFor({ timeout })])]);
+  if (!(await done.isVisible())) await download.click();
+  let fresh = [];
+  for (let i = 0; i < 150 && !fresh.length; i++) {
+    fresh = phoneFiles().filter((n) => !before.has(n));
+    if (!fresh.length) await page.waitForTimeout(200);
+  }
+  if (!fresh.length) throw new Error('Nothing was saved to ' + PHONE_DIR);
+  await page.waitForTimeout(500);
+  return takePhoneFile(fresh[0], outName);
 }

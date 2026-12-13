@@ -772,7 +772,7 @@ fn apply_page(doc: &mut Document, page_id: ObjectId, page_index: usize, e: &Valu
 /// `only_page`: keep just that page (the editor's preview). Err means "let the TypeScript engine do it".
 pub fn apply_edits(input: &Path, out: &Path, edits: &Value, only_page: Option<usize>, progress: &mut dyn FnMut(u8, &str)) -> Result<usize, String> {
     let mut doc = Document::load(input).map_err(|e| format!("Couldn't read the PDF: {e}"))?;
-    if doc.is_encrypted() {
+    if doc.is_encrypted() || doc.trailer.has(b"Encrypt") {
         return Err("encrypted PDF".into());
     }
     let pages: Vec<ObjectId> = doc.get_pages().values().copied().collect();

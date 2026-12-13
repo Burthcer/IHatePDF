@@ -85,7 +85,7 @@ export const ToolLayout: React.FC<ToolLayoutProps> = ({
 }) => {
   if (files.length === 0) {
     return (
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8">
+      <div key="empty" className="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8">
         <ToolHeader tool={tool} onBack={onBack} />
         {emptyState ?? children}
       </div>
@@ -93,7 +93,7 @@ export const ToolLayout: React.FC<ToolLayoutProps> = ({
   }
 
   return (
-    <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-8 space-y-6">
+    <div key="files" className="max-w-[1400px] mx-auto px-4 sm:px-6 py-8 space-y-6">
       <ToolHeader tool={tool} onBack={onBack} />
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-6 items-start">
         <div className="min-w-0 space-y-4">{children}</div>
@@ -150,7 +150,7 @@ export const ToolLayout: React.FC<ToolLayoutProps> = ({
             )}
 
             {resultData && !isProcessing ? (
-              <div className="space-y-3">
+              <div className="rise-in space-y-3">
                 <div>
                   <p className="text-sm font-medium">Done</p>
                   <p className="text-xs text-muted break-all">

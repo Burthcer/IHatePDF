@@ -5,6 +5,7 @@
  * Also the one place results are saved, sized and discarded.
  */
 
+import { comboSink } from './comboSink';
 import type { ToolOutput } from '../types/worker';
 import { collectGarbage, memoryState } from './memoryGuard';
 import { stageInput } from './nativeWorker';
@@ -122,6 +123,9 @@ export function resultSize(data: ResultData): number {
 
 /** Saves a result under `fileName` (desktop: copied from the temp file; browser: downloaded). */
 export async function saveResult(data: ResultData, fileName: string, mimeType = 'application/pdf'): Promise<void> {
+  const next = comboSink();
+  // Only a PDF can go on to the next step; anything else is a finished result.
+  if (next && /\.pdf$/i.test(fileName)) return next(await readResult(data), fileName);
   if (!(data instanceof ArrayBuffer) && data.kind === 'file') {
     await window.ihpDesktop!.output.save(data.path, fileName);
     return;

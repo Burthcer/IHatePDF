@@ -167,7 +167,7 @@ pub async fn run_tool(app: AppHandle, id: String, tool: String, inputs: Vec<Stri
 }
 
 /// Where pdfium.dll is: bundled next to the app (resources/), or in the source tree when running unbundled.
-fn pdfium_path(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+pub(crate) fn pdfium_path(app: &AppHandle) -> Result<std::path::PathBuf, String> {
     // Android: libpdfium.so is packaged as a native library; the loader finds it by name.
     #[cfg(target_os = "android")]
     {

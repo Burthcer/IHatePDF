@@ -17,7 +17,7 @@ function SiteMark({ className }: { className?: string }) {
 
 /**
  * The maker's website and the source code, as header buttons. Plain links: in the desktop and phone apps the
- * bridges (desktopBridge.ts, mobile/web/bridge.ts) send any http(s) link to the system browser.
+ * bridges (desktopBridge.ts and the phone bridge) send any http(s) link to the system browser.
  */
 export function SiteLinks({ size = 'md' }: { size?: 'md' | 'lg' }) {
   const box = size === 'lg' ? 'w-10 h-10' : 'w-8 h-8';

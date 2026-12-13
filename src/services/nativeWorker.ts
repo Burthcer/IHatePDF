@@ -25,6 +25,38 @@ const STEP = 8 * 1024 * 1024;
 
 const staged = new Map<PdfInput, Promise<string>>();
 const KEEP_STAGED = 4;
+/** Inputs of running jobs (with how many jobs hold each): never deleted, however many there are. */
+const held = new Map<PdfInput, number>();
+
+function trimStaged(except?: PdfInput) {
+  for (const [key, old] of staged) {
+    if (staged.size <= KEEP_STAGED) break;
+    if (key === except || held.has(key)) continue;
+    staged.delete(key);
+    void old.then((path) => window.ihpDesktop?.output.discard(path)).catch(() => undefined);
+  }
+}
+
+/** Stages all of a job's inputs. They stay on disk until `release()`, which then trims as usual. */
+export async function stageAll(inputs: PdfInput[]): Promise<{ paths: string[]; release: () => void }> {
+  for (const i of inputs) held.set(i, (held.get(i) ?? 0) + 1);
+  const release = () => {
+    for (const i of inputs) {
+      const n = held.get(i)! - 1;
+      if (n) held.set(i, n);
+      else held.delete(i);
+    }
+    trimStaged();
+  };
+  const paths: string[] = [];
+  try {
+    for (const i of inputs) paths.push(await stageInput(i));
+  } catch (e) {
+    release();
+    throw e;
+  }
+  return { paths, release };
+}
 
 /**
  * A PDF (bytes or a disk-backed Blob) in the app's work folder, copied once and then reused by
@@ -36,11 +68,7 @@ export function stageInput(input: PdfInput): Promise<string> {
     p = copyToWorkFolder(input);
     p.catch(() => staged.delete(input));
     staged.set(input, p);
-    while (staged.size > KEEP_STAGED) {
-      const [oldKey, old] = staged.entries().next().value as [PdfInput, Promise<string>];
-      staged.delete(oldKey);
-      void old.then((path) => window.ihpDesktop?.output.discard(path)).catch(() => undefined);
-    }
+    trimStaged(input);
   }
   return p;
 }
@@ -86,6 +114,16 @@ async function copyToWorkFolder(input: PdfInput): Promise<string> {
 }
 
 export const inputBytes = (input: PdfInput) => (input instanceof Blob ? input.size : input.byteLength);
+
+/**
+ * A PDF whose /Encrypt dictionary sits directly in the trailer (our own Protect wrote these): the Rust engine doesn't see
+ * it as encrypted and would write an empty file, or drop the pages from a merge. Such files go to the TypeScript engine,
+ * which asks for the password.
+ */
+export async function hasInlineEncrypt(input: PdfInput): Promise<boolean> {
+  const tail = input instanceof Blob ? await input.slice(-65536).arrayBuffer() : input.slice(-65536);
+  return /\/Encrypt\s*<</.test(new TextDecoder('latin1').decode(tail));
+}
 
 /** Subscribes to the Rust engine's progress events for one job. */
 export async function onNativeProgress(id: string, cb: (progress: number, stage: string) => void): Promise<() => void> {

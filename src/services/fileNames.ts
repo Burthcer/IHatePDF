@@ -10,7 +10,16 @@ export function splitFileName(name: string): { base: string; ext: string } {
 /** Removes characters Windows/macOS don't allow in file names. */
 export function cleanFileName(base: string): string {
   // eslint-disable-next-line no-control-regex
-  return base.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+/, '').slice(0, 180);
+  const t = base.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+/, '').replace(/\.+$/, '');
+  // Android limits names to 255 bytes; cut by UTF-8 bytes (not mid-character), leaving room for the extension.
+  let out = '';
+  let bytes = 0;
+  for (const ch of t) {
+    bytes += new TextEncoder().encode(ch).length;
+    if (bytes > 200) break;
+    out += ch;
+  }
+  return out.trim();
 }
 
 const ids = new WeakMap<object, number>();

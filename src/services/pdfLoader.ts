@@ -242,6 +242,8 @@ async function loadEncrypted(bytes: Uint8Array, password: string | undefined): P
   }
 
   delete context.trailerInfo.Encrypt;
+  // The dictionary itself too: it holds the password hashes, which an unlocked copy must not carry.
+  if (encryptRef) context.delete(encryptRef);
   return doc;
 }
 

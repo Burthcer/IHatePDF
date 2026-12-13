@@ -140,3 +140,17 @@
 @media (hover: none) {
   .group-hover\:opacity-100 { opacity: 1; }
 }
+
+/* Motion, on the PC and the phone: screens slide in (home comes back from the left), pressed things shrink a
+   little, results rise. "Reduce motion" in the system settings turns it off (the rule above). */
+@keyframes screen-in { from { opacity: 0; transform: translateX(28px); } }
+@keyframes screen-back { from { opacity: 0; transform: translateX(-28px); } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(12px); } }
+/* "backwards": no transform is left behind, so fixed and sticky bars inside a screen keep working. */
+main { overflow-x: clip; }
+main > * { animation: screen-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+main > .screen-home { animation-name: screen-back; }
+.rise-in { animation: rise-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+/* `scale`, not `transform`: it adds to Tailwind's translate classes instead of replacing them. */
+button, button.transition-colors, label, .cursor-pointer { transition: scale 140ms ease-out, background-color 150ms, border-color 150ms, color 150ms; }
+button:active:not(:disabled), label.border-dashed:active, .cursor-pointer.border-dashed:active { scale: 0.96; }
