@@ -399,7 +399,7 @@ fn wrap_paragraph(text: &str, width: f64, measure: &dyn Fn(&str) -> f64) -> Vec<
     let mut cur = String::new();
     for word in text.split(' ') {
         let candidate = if cur.is_empty() { word.to_string() } else { format!("{cur} {word}") };
-        if !cur.is_empty() && measure(&candidate) > width {
+        if !cur.is_empty() && measure(&candidate) > width * 1.03 + 1.0 {
             lines.push(std::mem::take(&mut cur));
             cur = word.to_string();
         } else {

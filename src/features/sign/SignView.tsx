@@ -13,6 +13,7 @@ import { usePdfRenderer } from '../../hooks/usePdfRenderer';
 import { getTool } from '../../constants/tools';
 import type { PDFFile } from '../../types/pdf';
 import type { ProcessedPdfResult, SignaturePlacement, StampSignaturePayload } from '../../types/worker';
+import { canvasBlob } from '../../services/canvasBlob';
 
 interface SignViewProps {
   initialFiles?: PDFFile[];
@@ -53,7 +54,7 @@ async function trimToPng(canvas: HTMLCanvasElement): Promise<Signature | null> {
   out.width = maxX - minX + 1;
   out.height = maxY - minY + 1;
   out.getContext('2d')!.drawImage(canvas, minX, minY, out.width, out.height, 0, 0, out.width, out.height);
-  const blob = await new Promise<Blob | null>((r) => out.toBlob(r, 'image/png'));
+  const blob = await canvasBlob(out, 'image/png');
   if (!blob) return null;
   return { url: URL.createObjectURL(blob), bytes: await blob.arrayBuffer(), aspect: out.width / out.height };
 }

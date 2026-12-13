@@ -372,7 +372,8 @@ function wrapParagraph(text: string, width: number, measure: (t: string) => numb
   let cur = '';
   for (const word of words) {
     const candidate = cur === '' ? word : `${cur} ${word}`;
-    if (cur !== '' && measure(candidate) > width) {
+    // A little slack: a line that fitted in the PDF must still fit when re-measured with another font's metrics.
+    if (cur !== '' && measure(candidate) > width * 1.03 + 1) {
       lines.push(cur);
       cur = word;
     } else {

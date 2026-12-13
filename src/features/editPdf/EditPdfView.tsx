@@ -56,6 +56,7 @@ import {
   type Selection,
   type Tool,
 } from './editor/types';
+import { canvasBlob } from '../../services/canvasBlob';
 
 interface EditPdfViewProps {
   initialFiles?: PDFFile[];
@@ -118,7 +119,7 @@ async function decodeImageFile(file: File): Promise<{ bytes: ArrayBuffer; type: 
   canvas.width = width;
   canvas.height = height;
   canvas.getContext('2d')!.drawImage(img, 0, 0);
-  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'));
+  const blob = await canvasBlob(canvas, 'image/png');
   if (!blob) throw new Error('Could not read this image.');
   return { bytes: await blob.arrayBuffer(), type: 'png', width, height, url };
 }

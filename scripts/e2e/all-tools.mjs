@@ -162,9 +162,9 @@ export const TOOLS = {
   },
   async scanToPdf(page) {
     await page.locator('input[type=file]').last().setInputFiles(F('misc/photo1.jpg'));
-    const use = page.getByRole('button', { name: /^(Use|Done|Save|Apply|Keep)/ }).first();
+    const use = page.getByRole('button', { name: /^(Use|Done|Apply|Keep)/ }).first();
     if (await use.isVisible({ timeout: 10_000 }).catch(() => false)) await use.click();
-    const r = await runAndDownload(page, /^Make PDF \(1/, 'scan.pdf');
+    const r = await runAndDownload(page, /^(Make|Save) PDF \(1/, 'scan.pdf');
     return `${await pdfPages(r.path)} pages`;
   },
   async pdfToWord(page) {

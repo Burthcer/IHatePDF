@@ -13,6 +13,7 @@ import { memoryManager } from '../../services/memoryManager';
 import { getTool } from '../../constants/tools';
 import type { PDFFile } from '../../types/pdf';
 import type { ProcessedPdfResult, WatermarkPayload, WatermarkPosition } from '../../types/worker';
+import { canvasBlob } from '../../services/canvasBlob';
 
 interface WatermarkViewProps {
   initialFiles?: PDFFile[];
@@ -31,7 +32,7 @@ async function toPngOrJpeg(file: File): Promise<{ bytes: ArrayBuffer; type: 'png
   c.width = img.naturalWidth;
   c.height = img.naturalHeight;
   c.getContext('2d')!.drawImage(img, 0, 0);
-  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/png'));
+  const blob = await canvasBlob(c, 'image/png');
   if (!blob) throw new Error('Unsupported image.');
   return { bytes: await blob.arrayBuffer(), type: 'png', url };
 }

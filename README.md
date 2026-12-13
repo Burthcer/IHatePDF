@@ -5,7 +5,7 @@
 # IHatePDF
 
 **Edit, compress, convert and fix PDFs — on your own computer.**<br>
-28 PDF tools, plus sending files to a phone over Wi-Fi. Real text editing. No uploads, no accounts, no watermarks, no AI.
+28 PDF tools, PDF to CAD, and sending files to a phone over Wi-Fi. Real text editing. No uploads, no accounts, no watermarks, no AI.
 
 [![Download for Windows](https://img.shields.io/badge/Download_for_Windows-IHatePDF--Setup.exe-de3a24?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Burthcer/IHatePDF/releases/latest/download/IHatePDF-Setup.exe)
 
@@ -13,7 +13,7 @@
 ![Runs offline](https://img.shields.io/badge/runs-100%25_offline-247a48?style=flat-square)
 [![License: MIT](https://img.shields.io/badge/license-MIT-171612?style=flat-square)](LICENSE)
 
-**New in [2.3.1](https://github.com/Burthcer/IHatePDF/releases/tag/v2.3.1):** tighter security, so a harmful PDF or Word file can't reach the rest of your PC, and "Show in folder" works for file names with spaces. [2.3.0](https://github.com/Burthcer/IHatePDF/releases/tag/v2.3.0) rebuilt PDF to Word and Word to PDF and added Combos. Older versions: [all releases](https://github.com/Burthcer/IHatePDF/releases).
+**New in [2.4.1](https://github.com/Burthcer/IHatePDF/releases/tag/v2.4.1):** tighter security, so a harmful PDF or Word file can't reach the rest of your PC, and "Show in folder" works for file names with spaces. [2.4.0](https://github.com/Burthcer/IHatePDF/releases/tag/v2.4.0) added PDF to CAD (DWG) and editable text from scanned PDFs. Older versions: [all releases](https://github.com/Burthcer/IHatePDF/releases).
 
 <br>
 
@@ -31,6 +31,8 @@
 - **Edit the actual text.** Double-click any paragraph and retype it, like in Word. The paragraph reflows in the document's own font, and the old characters are removed from the file, not hidden under a white box.
 - **Compress to the size you need.** Choose a preset, or type a target like `2 MB` and it finds the best quality that fits. A 10 MB scan becomes 1.7 MB for a 2 MB target.
 - **Conversions keep the layout.** PDF to Word gives real text with the page's fonts, colors, lists, tables, columns, headers and pictures, not pictures of pages. Word to PDF reads styles, numbering, headers and footers the way Word does.
+- **Drawings to AutoCAD.** PDF to CAD turns drawing PDFs into DWG files with real lines, arcs and text, ready for AutoCAD, BricsCAD or LibreCAD.
+- **Scanned pages become text.** PDF to Word reads pages that are only a picture (English and Hindi, offline) and gives you text you can edit.
 - **Chain two tools.** A Combo runs one tool and opens its result in the next, each with its full screen: photos to a small PDF, merge then compress, or any pair you pick.
 - **Split into named parts.** Give each part its own pages and file name; every page is outlined in its part's colour, and pages in two parts or in none are pointed out.
 - **Your files never leave your computer.** There's no server and nothing to upload to. Every tool runs locally, and the app works with the network unplugged.
@@ -67,7 +69,7 @@ A Combo is two (sometimes three) tools in a row. Every step is the tool's normal
 
 ## Install on Windows
 
-1. **[Download IHatePDF-Setup.exe](https://github.com/Burthcer/IHatePDF/releases/latest/download/IHatePDF-Setup.exe)** (about 28 MB).
+1. **[Download IHatePDF-Setup.exe](https://github.com/Burthcer/IHatePDF/releases/latest/download/IHatePDF-Setup.exe)** (about 39 MB).
 2. **Run it.** Windows may say *"Windows protected your PC"*, because the installer isn't code-signed. Click **More info → Run anyway**.
 3. **Click through the setup.** It installs for your Windows account only, so no administrator permission is needed. The first time you use [Share to phone](#share-to-phone), Windows asks once to let IHatePDF talk on your network; allow it so phones can download.
 4. **Open IHatePDF** from the desktop or the Start menu.
@@ -94,8 +96,8 @@ Need nothing but a browser? The same app runs as a web page. See [Run it in a br
 |---|---|
 | ✏️ **Edit** | **Edit PDF** — retype text, move/resize/delete text and images, add text, images, shapes, highlights, whiteout · **Sign** — draw, type or upload · **Fill forms** · **Watermark** — text or image · **Page numbers** · **Redact** — draw boxes or search, removed for good |
 | 🗂️ **Organize** | **Merge** · **Split** — named, colour-coded parts with their own page ranges (one PDF each), every N pages, or one file per page · **Organize pages** · **Rotate** · **Crop** · **Compare** — word-level diff plus visual overlay |
-| 📤 **Convert from PDF** | **Word** — editable text that keeps fonts, colors, lists, tables, columns, headers, footers and pictures · **Excel** — detected tables · **PowerPoint** — editable text boxes · **JPG/PNG** — up to 600 dpi · **Markdown** |
-| 📥 **Convert to PDF** | **Images** — one PDF, or split into several · **Word** · **Excel** · **PowerPoint** · **HTML** — real, selectable text · **Scan** — camera with perspective correction |
+| 📤 **Convert from PDF** | **Word** — editable text that keeps fonts, colors, lists, tables, columns, headers, footers and pictures; scanned pages are read (English, Hindi) · **CAD (DWG)** — drawing PDFs to AutoCAD files · **Excel** — detected tables · **PowerPoint** — editable text boxes · **JPG/PNG** — up to 600 dpi · **Markdown** |
+| 📥 **Convert to PDF** | **Images** — one PDF, or split into several · **Word** · **Excel** · **PowerPoint** · **HTML** — real, selectable text · **Scan** — finds the page in a photo, straightens it, four looks |
 | ⚡ **Optimize** | **Compress** — Light / Balanced / Smallest or a custom size · **Repair** — recovers damaged and cut-off files · **PDF/A** — archival |
 | 🔗 **Combos** | two tools in a row, ready made or your own |
 | 📱 **Share** | **Share to phone** — files and folders to a phone on the same Wi-Fi, by QR code |
@@ -125,7 +127,7 @@ Since 2.0 the app is a **Tauri** app (it uses Windows' own WebView2 instead of b
 
 | | 1.4.0 | 2.x |
 |---|---|---|
-| **Installer** | 124 MB | **28 MB** |
+| **Installer** | 124 MB | **39 MB** (28 MB before PDF to CAD and text recognition) |
 | **Compress**, 10 MB scan, click to result | 2.3 s | **0.8 s** |
 | **Compress**, extra memory on that scan | +706 MB | **+130 MB** |
 | **PowerPoint → PDF**, difference from PowerPoint's own PDF on real lecture decks (lower is closer) | 26.8 | **8.2** |
@@ -139,6 +141,8 @@ The original TypeScript engines are still inside as a safety net: when the Rust 
 Everything runs on your machine:
 - **The Rust core** does Compress, Merge, Split, Organize, Rotate, Crop, Redact, Watermark, Page numbers, Sign, Repair, Word / PowerPoint / Excel / HTML to PDF and the Edit PDF engine. **PDFium** draws pages, thumbnails and PDF to JPG.
 - **TypeScript engines** ([pdf-lib](https://pdf-lib.js.org/), [pdf.js](https://mozilla.github.io/pdf.js/) in Web Workers) run when the Rust engine declines a job, for password-protected files, and for PDF to Word, PDF to PowerPoint, Protect, Unlock, Forms, PDF/A and the Compare word diff. The browser version of the app uses them alone.
+- **Text in scanned pages** is read by [Tesseract](https://github.com/tesseract-ocr/tesseract) (tesseract.js, English and Hindi), offline inside the app.
+- **PDF to CAD** is done by the Rust core (`crates/ihp-core/src/cad`): it turns the PDF's lines, arcs, fills and text into a DXF, then [LibreDWG](https://www.gnu.org/software/libredwg/)'s `dxf2dwg` writes the DWG. LibreDWG is GPL v3 and ships as two separate programs; its licence, build script and our patch are in [third_party/libredwg](third_party/libredwg), and its source is attached to every release.
 - **HEIC photos** are read with Windows' own decoder (Windows 11 has it; Windows 10 may need Microsoft's HEIF and HEVC extensions).
 - **The app window is locked down.** A strict Content Security Policy (no outside scripts, no plugins), no global Tauri API in the page, and the only links it may open are devbhamaria.com and this repository. The Rust side only reads and writes the app's own work folder, saves into Downloads\\IHatePDF, and shares only files you chose in the picker.
 - **PowerPoint to PDF** is a DrawingML renderer (`crates/ihp-core/src/pptx`): theme and master inheritance, gradients, transparency, shadows, preset shapes, pictures (including SVG), tables, charts and the fonts installed on your PC.
@@ -172,4 +176,4 @@ npm run dev          # then open the localhost link it prints
 
 ## License
 
-[MIT](LICENSE). Free to use, modify and share.
+[MIT](LICENSE). Free to use, modify and share. The bundled LibreDWG programs (`dxf2dwg.exe`, `dwg2dxf.exe`) are GPL v3: see [third_party/libredwg](third_party/libredwg).

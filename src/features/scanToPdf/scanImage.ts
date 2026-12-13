@@ -5,7 +5,8 @@
  */
 
 export type Point = { x: number; y: number };
-export type ScanFilter = 'original' | 'gray' | 'document';
+/** original, auto colour (even lighting, white paper, colours kept), greyscale, black & white document. */
+export type ScanFilter = 'original' | 'auto' | 'gray' | 'document';
 
 /** Solves the 3×3 homography mapping unit-square corners to `quad` (tl, tr, br, bl). */
 function squareToQuad(q: Point[]): number[] {
@@ -112,9 +113,18 @@ export function applyFilter(canvas: HTMLCanvasElement, filter: ScanFilter): void
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
       const b = Math.max(40, bg(x, y));
+      const p = i * 4;
+      if (filter === 'auto') {
+        // Same lighting fix per channel: the paper turns white, ink and colours keep their hue, a little more contrast.
+        const k = 255 / b;
+        for (let c = 0; c < 3; c++) {
+          const v = d[p + c] * k;
+          d[p + c] = v > 235 ? 255 : Math.max(0, (v - 20) * (255 / 215));
+        }
+        continue;
+      }
       let v = (gray[i] / b) * 255;
       v = v > 215 ? 255 : Math.max(0, (v - 40) * (255 / 175)); // whiten paper, deepen ink
-      const p = i * 4;
       d[p] = d[p + 1] = d[p + 2] = v;
     }
   }

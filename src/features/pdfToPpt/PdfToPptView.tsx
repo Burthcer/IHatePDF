@@ -42,7 +42,7 @@ async function renderSlides(source: PdfJsSource, width: number, onPage: (i: numb
       const ctx = canvas.getContext('2d', { alpha: false })!;
       ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      await page.render({ canvasContext: ctx, viewport: vp, canvas }).promise;
+      await page.render({ intent: 'print', canvasContext: ctx, viewport: vp, canvas }).promise;
       slides.push({ dataUrl: canvas.toDataURL('image/jpeg', 0.88), widthPt: base.width, heightPt: base.height });
       canvas.width = 0;
       page.cleanup();

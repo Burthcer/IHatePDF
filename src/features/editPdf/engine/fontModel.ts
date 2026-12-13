@@ -19,6 +19,7 @@ import {
 } from './encodingData';
 import { dictDict, dictGet, dictName, dictNumber, numberArray, streamBytes } from './pdfObjects';
 import { latin1 } from './lexer';
+import { readTrueType } from '../../pdfToWord/fontFacts';
 import type { Matrix } from './geometry';
 
 export type FontFamilyClass = 'sans' | 'serif' | 'mono';
@@ -160,7 +161,19 @@ function baseEncodingTable(name: string | undefined): string[] | undefined {
 }
 
 function classify(baseFont: string, descriptor: PDFDict | undefined) {
-  const name = baseFont.replace(/^[A-Z]{6}\+/, '');
+  // The font program's own names: some writers ("Microsoft Print to PDF") rename every font to CIDFont+F1, F2…
+  const program = dictGet(descriptor, 'FontFile2');
+  let fact = null;
+  if (program instanceof PDFStream) {
+    try {
+      const bytes = streamBytes(program);
+      fact = bytes ? readTrueType(bytes) : null;
+    } catch {
+      fact = null;
+    }
+  }
+  const real = fact ? `${fact.family.replace(/\s+/g, '')}${fact.bold ? '-Bold' : ''}${fact.italic ? 'Italic' : ''}` : '';
+  const name = real || baseFont.replace(/^[A-Z]{6}\+/, '');
   const lower = name.toLowerCase();
   const flags = dictNumber(descriptor, 'Flags') ?? 0;
   const weight = dictNumber(descriptor, 'FontWeight') ?? 0;
@@ -171,14 +184,14 @@ function classify(baseFont: string, descriptor: PDFDict | undefined) {
     (flags & (1 << 18)) !== 0;
   const italic = /italic|oblique|-it\b|,italic|kursiv/.test(lower) || italicAngle !== 0 || (flags & (1 << 6)) !== 0;
   let family: FontFamilyClass = 'sans';
-  if (/mono|courier|consol|menlo|fixed|code|typewriter|inconsolata|lucidaconsole/.test(lower) || (flags & 1) !== 0) {
+  if (fact?.mono || /mono|courier|consol|menlo|fixed|code|typewriter|inconsolata|lucidaconsole/.test(lower) || (flags & 1) !== 0) {
     family = 'mono';
   } else if (
     !/sans|gothic|grotesk|arial|helvetica|verdana|tahoma|segoe|calibri|roboto|inter|lato|open/.test(lower) &&
     (/times|serif|roman|georgia|garamond|cambria|minion|palatino|book|baskerville|caslon|didot|bodoni|merriweather|charter|constantia|century|goudy|mincho|song|ming/.test(
       lower
     ) ||
-      (flags & 2) !== 0)
+      (!fact && (flags & 2) !== 0))
   ) {
     family = 'serif';
   }

@@ -34,6 +34,7 @@ test-fixtures
 *.sln
 *.sw?
 public/pdfjs/
+public/tesseract/
 
 # Tauri / Rust
 src-tauri/target
@@ -44,3 +45,6 @@ crates/ihp-core/target
 
 # Ready-to-send files for the IHatePDF Pro build (contain client drawings: never commit)
 deliverables/
+
+# Old full PC build folder (PDF to CAD is in the normal build now; LibreDWG programs are committed in src-tauri/resources/cad/)
+release-full/

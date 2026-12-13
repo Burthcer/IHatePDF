@@ -7,6 +7,7 @@
 
 import { memoryManager } from './memoryManager';
 import { MemoryLimitError, memoryState } from './memoryGuard';
+import { canvasBlob } from './canvasBlob';
 
 export interface PreparedImage {
   /** The picked file itself when usable as is (read from disk only when the PDF is written). */
@@ -115,7 +116,7 @@ export async function prepareImage(file: File): Promise<PreparedImage> {
   bitmap.close();
   // Photos stay JPEG; anything that might have transparency becomes PNG.
   const asJpeg = isJpeg;
-  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, asJpeg ? 'image/jpeg' : 'image/png', 0.92));
+  const blob = await canvasBlob(canvas, asJpeg ? 'image/jpeg' : 'image/png', 0.92);
   canvas.width = 0;
   if (!blob) throw new Error(`Couldn't read ${file.name}.`);
   return { data: blob, type: asJpeg ? 'jpg' : 'png', url, width, height };

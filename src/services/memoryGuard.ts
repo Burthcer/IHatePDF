@@ -1,3 +1,4 @@
+import { whilePaused } from './jobNotice';
 /**
  * Page side of the memory fail-safe (electron/memoryGuard.cjs). The desktop
  * app reports how much memory the running jobs have taken, against the RAM
@@ -182,6 +183,7 @@ export function startJob() {
   return {
     check,
     async checkpoint() {
+      await whilePaused();
       check();
       await whileOver();
       check();

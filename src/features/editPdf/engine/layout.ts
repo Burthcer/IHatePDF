@@ -220,7 +220,7 @@ export function buildBlocks(model: PageModel, pageIndex: number): TextBlock[] {
   const rawLines = buildLines(buildChunks(glyphs)).filter((l) => l.chunks.some((c) => c.glyphs.some((g) => !isSpace(g.text))));
 
   interface Acc {
-    lines: Array<RawLine & { text: string; glyphIds: number[]; bold: boolean; idx: number }>;
+    lines: Array<RawLine & { text: string; glyphIds: number[]; bold: boolean; family: string; idx: number }>;
     x0: number;
     x1: number;
     spacing: number | null;
@@ -231,8 +231,8 @@ export function buildBlocks(model: PageModel, pageIndex: number): TextBlock[] {
     .map((l) => {
       const { text, glyphIds } = lineText(l);
       const fonts = glyphIds.map((id) => glyphs[id].font);
-      const bold = dominant(fonts).bold;
-      return { ...l, text, glyphIds, bold };
+      const main = dominant(fonts);
+      return { ...l, text, glyphIds, bold: main.bold, family: main.displayName.replace(/[-,]?(Bold|Italic|BoldItalic)$/i, '') };
     })
     .sort((a, b) => a.angleKey - b.angleKey || a.perp - b.perp || a.x0 - b.x0)
     .map((l, idx) => ({ ...l, idx }));
@@ -255,6 +255,8 @@ export function buildBlocks(model: PageModel, pageIndex: number): TextBlock[] {
       const ratio = line.size / last.size;
       if (ratio < 0.83 || ratio > 1.2) continue;
       if (line.bold !== last.bold) continue;
+      // A heading in one typeface and body text in another are separate paragraphs.
+      if (line.family !== last.family) continue;
       if (block.spacing !== null && Math.abs(dy - block.spacing) > block.spacing * 0.25) continue;
       const overlap = Math.min(line.x1, block.x1) - Math.max(line.x0, block.x0);
       if (overlap <= 0) continue;

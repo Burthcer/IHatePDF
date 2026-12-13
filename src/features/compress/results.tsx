@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Check, Share2, TriangleAlert } from 'lucide-react';
 import { IconButton } from '../../components/ui';
 import { saveResult } from '../../services/toolOutput';
+import { setJobCancel } from '../../services/jobNotice';
 import { stopEngines } from '../../services/engines';
 import { guessMime } from '../../hooks/useToolRunner';
 
@@ -49,6 +50,7 @@ export function useSaver() {
 
   const run = async (job: (progress: (p: number, stage: string) => void, save: Save) => Promise<void>) => {
     cancelled.current = false;
+    setJobCancel(() => cancel());
     setBusy(true);
     setSaved([]);
     setProgress(0);
@@ -67,6 +69,7 @@ export function useSaver() {
         save.skipped('That didn’t work', friendlyError(err));
       }
     } finally {
+      setJobCancel(null);
       setBusy(false);
     }
   };

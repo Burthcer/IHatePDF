@@ -57,6 +57,13 @@ if (isTauri() && !window.ihpDesktop) {
   // The WebView can't read HEIC photos; Windows can (WIC), so they are turned into JPEG as they are picked.
   readHeicPhotos((path) => invoke('heic_to_jpeg', { path }).then((p) => p as string, () => ''));
   dropIntoPicker();
+  // What the PDF to CAD screen needs from the system (on Android this is the Kotlin IhpCad object).
+  (window as unknown as { IhpCad?: object }).IhpCad = {
+    libDir: () => '',
+    takeFiles: () => '[]',
+    shareFile: (file: string, name: string) => (void invoke('cad_save', { file, name }).then((saved) => send('show_in_folder', { file: saved })), true),
+    openFile: (file: string) => (void invoke('cad_open', { file }), true),
+  };
 
   // The WebView blocks new windows, so target=_blank links did nothing: open web links in the default browser.
   document.addEventListener('click', (e) => {
@@ -70,7 +77,7 @@ if (isTauri() && !window.ihpDesktop) {
 /**
  * Files dropped where nothing takes them go to the screen's file button, as if picked there: the combo and multi-file
  * Compress screens only have buttons (made for the phone), and elsewhere a drop beside the box would be lost.
- * HEIC photos always go that way, because only picked files are converted (heic.ts).
+ * HEIC photos always go that way, because only picked files are converted (mobile/web/heic.ts).
  */
 function dropIntoPicker() {
   const files = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');

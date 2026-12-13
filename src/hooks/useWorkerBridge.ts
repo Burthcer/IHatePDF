@@ -8,6 +8,7 @@
  * - Automatic cancellation, timeout handling, and lifecycle cleanup on component unmount
  */
 
+import { setJobCancel } from '../services/jobNotice';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import type {
   WorkerAction,
@@ -260,18 +261,21 @@ export function useWorkerBridge<TResult = unknown>(
     <TPayload>(action: WorkerAction | string, payload: TPayload, transferables: Transferable[] = []): Promise<TResult> => {
       const { bytes, files } = inputSize(payload); // before the buffers are transferred away
       const job = logJob({ inputBytes: bytes, inputFiles: files });
+      setJobCancel(() => terminateWorker(new Error('Stopped.')));
       return runTaskRaw<TPayload>(action, payload, transferables).then(
         (result) => {
+          setJobCancel(null);
           job.end('ok', { outputBytes: outputSize(result) });
           return result;
         },
         (err) => {
+          setJobCancel(null);
           job.end(outcomeOf(err), { error: err });
           throw err;
         }
       );
     },
-    [runTaskRaw]
+    [runTaskRaw, terminateWorker]
   );
 
   return {

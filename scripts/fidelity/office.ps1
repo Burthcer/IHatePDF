@@ -17,7 +17,7 @@ Get-ChildItem -Path $Path -File | Where-Object { $_.Extension -in '.docx', '.ppt
       $p.SaveAs($pdf, 32); $p.Close(); $app.Quit()
     }
   }
-  if (Wait-Job $job -Timeout 60) { try { Receive-Job $job -ErrorAction Stop; "ok   $($f.Name)" } catch { "FAIL $($f.Name): $_" } }
+  if (Wait-Job $job -Timeout 240) { try { Receive-Job $job -ErrorAction Stop; "ok   $($f.Name)" } catch { "FAIL $($f.Name): $_" } }
   else { "TIMEOUT $($f.Name)"; Get-Process WINWORD, POWERPNT -ErrorAction SilentlyContinue | Where-Object { $_.StartTime -gt $job.PSBeginTime } | Stop-Process -Force -Confirm:$false }
   Remove-Job $job -Force
 }

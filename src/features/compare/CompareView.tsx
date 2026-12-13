@@ -11,6 +11,7 @@ import { memoryManager } from '../../services/memoryManager';
 import { getTool } from '../../constants/tools';
 import { diffWords, type DiffOp, type Word } from './textDiff';
 import type { PDFFile } from '../../types/pdf';
+import { canvasBlob } from '../../services/canvasBlob';
 
 interface CompareViewProps {
   onBack: () => void;
@@ -93,14 +94,14 @@ async function renderPage(doc: Doc, p: number): Promise<HTMLCanvasElement | null
   const ctx = c.getContext('2d', { alpha: false, willReadFrequently: true })!;
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, c.width, c.height);
-  await page.render({ canvasContext: ctx, viewport: vp, canvas: c }).promise;
+  await page.render({ intent: 'print', canvasContext: ctx, viewport: vp, canvas: c }).promise;
   page.cleanup();
   return c;
 }
 
 /** A canvas as a JPEG object URL (kept by the browser, not in page memory). */
 async function toUrl(c: HTMLCanvasElement): Promise<string> {
-  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', 0.8));
+  const blob = await canvasBlob(c, 'image/jpeg', 0.8);
   if (!blob) throw new Error('Could not render a page.');
   return URL.createObjectURL(blob);
 }

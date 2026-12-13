@@ -91,6 +91,15 @@ Manual checks that need Dev at the laptop: the SmartScreen "More info → Run an
 
 ## Runs
 
+### 2026-12-14 · v2.4.1: 2.4.0 merged into the security branch, local release build
+
+`security-hardening` with `main` (2.4.0: PDF to CAD, OCR) merged in; `npm run build` + `cargo build --release`, exe on `--remote-debugging-port=9444`.
+
+- **Ported to the lockdown:** `features/cad/cad.ts` and `pdfToWord/convert.ts` used `window.__TAURI__` (would have broken PDF to CAD and PDF to Word); they now import from `@tauri-apps/api`. Tesseract gets `workerBlobURL: false`, so the CSP needed no loosening.
+- **CAD commands tightened:** `cad_open` only opens .dwg/.dxf/.pdf (the page could write a .bat into the work folder and open it); `cad_delete` only deletes one history item (not the work or cache folder). Both checked in the app: refused.
+- **OCR:** a picture-only PDF converted to Word with its text, no CSP messages. **`desktop-full.mjs`:** heic, imagesSplit, compressAny, cad all pass.
+- **`csp-probe.mjs`:** all refused as before. **`all-tools.mjs`:** 27/29, the usual Compress and autoSave harness limits. `tsc -b --force` clean, `npm test` passes. App closed.
+
 ### 2026-12-13 (evening) · v2.3.1: 2.3.0 merged into the security branch, local release build
 
 `security-hardening` with `main` (2.3.0) merged in; `npm run build` + `cargo build --release`, exe run with `--remote-debugging-port=9444` (9333 was taken by another program's WebView; 9222 is the Android agent's).
