@@ -51,6 +51,7 @@ fn dirs() -> Vec<PathBuf> {
         v.push(PathBuf::from(root).join("private"));
     }
     v.push(PathBuf::from("/usr/share/fonts"));
+    v.push(PathBuf::from("/system/fonts")); // Android
     v
 }
 
@@ -228,7 +229,7 @@ impl<'a> FontSys<'a> {
         if found.is_none() {
             let std = Std::standard(classify(family), bold, italic);
             let metrics = match classify(family) {
-                "serif" => (0.891, 0.216, 0.0),
+                "serif" => (0.891, 0.216, 0.042),
                 "mono" => (0.832, 0.300, 0.0),
                 _ => (0.905, 0.212, 0.033),
             };
@@ -262,6 +263,13 @@ impl<'a> FontSys<'a> {
         };
         self.cover.insert((i, ch), c);
         c
+    }
+
+    /// Whether the machine itself has this typeface.
+    pub fn installed(&mut self, family: &str) -> bool {
+        let lower = family.to_lowercase();
+        let idx = self.sys();
+        (0..4).any(|v| idx.files.contains_key(&(lower.clone(), v)))
     }
 
     /// Splits `text` into (font index, text) segments: the requested family where it has the character, otherwise the fallbacks.

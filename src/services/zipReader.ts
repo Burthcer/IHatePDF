@@ -32,7 +32,7 @@ export async function readZip(bytes: Uint8Array): Promise<Map<string, Uint8Array
     }
   }
   if (eocdOffset === -1) {
-    throw new Error('Not a valid ZIP/Office archive (no end-of-central-directory record found).');
+    throw new Error(notOfficeMessage(bytes));
   }
 
   const totalEntries = view.getUint16(eocdOffset + 10, true);
@@ -74,3 +74,9 @@ export async function readZip(bytes: Uint8Array): Promise<Map<string, Uint8Array
 
   return result;
 }
+
+/** Why an Office file isn't a ZIP, in the user's words. Password-protected and old .doc/.ppt/.xls files are OLE containers. */
+export const notOfficeMessage = (b: Uint8Array) =>
+  b[0] === 0xd0 && b[1] === 0xcf && b[2] === 0x11 && b[3] === 0xe0
+    ? 'This file is password-protected or in the old .doc/.ppt/.xls format. Open it in Word, Excel or PowerPoint, remove the password and save it as .docx/.pptx/.xlsx.'
+    : 'This isn’t a readable Office file (it may be damaged).';

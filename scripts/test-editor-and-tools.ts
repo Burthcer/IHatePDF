@@ -15,7 +15,9 @@ import { openPdf, PdfPasswordError } from '../src/services/pdfLoader';
 import { analyzePage, applyPageEdits, type PageEdits } from '../src/features/editPdf/engine/rewrite';
 import { analyzeDocumentLayout } from '../src/services/textLayout';
 import { layoutToMarkdown } from '../src/services/layoutToMarkdown';
-import { buildDocxFromLayout } from '../src/features/pdfToWord/pdfToWord.worker';
+import { readScene } from '../src/features/pdfToWord/scene';
+import { layoutDocument } from '../src/features/pdfToWord/layout';
+import { buildDocx } from '../src/features/pdfToWord/buildDocx';
 import { compressPdf } from '../src/features/compress/compress.worker';
 import { cropPdf } from '../src/features/crop/crop.worker';
 import { applyWatermark } from '../src/features/watermark/watermark.worker';
@@ -297,9 +299,11 @@ async function main() {
     assert(pageLayout.blocks.some((x) => x.kind === 'paragraph' && /Ordinary prose/.test(x.text)), 'prose was not kept as a paragraph');
   });
   await check('Word output builds', async () => {
-    const r = await buildDocxFromLayout(layout, 'c.pdf', { pageBreaks: true });
-    assert(r.size > 3000, 'docx too small');
-    await writeFile(resolve(OUT, 'complex.docx'), new Uint8Array(r.buffer));
+    const scenes = [];
+    for (let p = 1; p <= (pdfjsDoc as { numPages: number }).numPages; p++) scenes.push(await readScene(pdfjsDoc as never, p));
+    const buffer = await buildDocx(layoutDocument(scenes), { pageBreaks: true });
+    assert(buffer.byteLength > 3000, 'docx too small');
+    await writeFile(resolve(OUT, 'complex.docx'), new Uint8Array(buffer));
   });
 
   // The memory fail-safe (budget, levels, limits) is in Rust now: `cargo test` in src-tauri (watchdog.rs).

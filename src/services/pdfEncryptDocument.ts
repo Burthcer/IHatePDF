@@ -199,7 +199,9 @@ export async function encryptPdfDocument(
   await walkAndTransform(pdfDoc.context, encrypt, { size: (n) => 16 + (Math.floor(n / 16) + 1) * 16, apply: encrypt });
 
   const encryptDict = buildStandardSecurityDict(pdfDoc.context, material, permissionsP, true);
-  pdfDoc.context.trailerInfo.Encrypt = encryptDict;
+  // As an indirect object (added after the pass above, so it isn't encrypted itself): some readers, the Rust engine
+  // among them, don't notice an /Encrypt written straight into the trailer.
+  pdfDoc.context.trailerInfo.Encrypt = pdfDoc.context.register(encryptDict);
 }
 
 /**

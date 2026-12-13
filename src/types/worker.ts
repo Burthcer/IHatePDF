@@ -205,10 +205,9 @@ export interface StyledPageText {
 }
 
 export interface PdfToWordPayload {
-  pages: StyledPageText[];
+  model: import('../features/pdfToWord/layout').DocModel;
   fileName: string;
-  layout?: import('../services/textLayout').PageLayout[];
-  pageBreaks?: boolean;
+  pageBreaks: boolean;
 }
 
 export interface WordToPdfPayload {
@@ -258,6 +257,8 @@ export interface BuildPptxPayload {
   pageText?: PositionedPageText[];
   /** Styled paragraphs per slide (preferred over pageText). */
   textBoxes?: PptTextBox[][];
+  /** Boxes with per-word styling (pdfToWord/layout), preferred over textBoxes. */
+  styled?: import('../features/pdfToWord/layout').Para[][];
   fileName: string;
 }
 

@@ -43,6 +43,8 @@ function dosDateTime(): { time: number; date: number } {
 export interface ZipEntryInput {
   name: string;
   data: Uint8Array;
+  /** `data` already deflated (raw): the entry is stored compressed (Office files). */
+  deflated?: Uint8Array;
 }
 
 /**
@@ -60,32 +62,34 @@ export function createZip(entries: ZipEntryInput[]): Uint8Array {
     const nameBytes = encoder.encode(entry.name);
     const crc = crc32(entry.data);
     const size = entry.data.length;
+    const packed = entry.deflated ?? entry.data;
+    const method = entry.deflated ? 8 : 0;
 
     const localHeader = new DataView(new ArrayBuffer(30));
     localHeader.setUint32(0, 0x04034b50, true);
     localHeader.setUint16(4, 20, true); // version needed
     localHeader.setUint16(6, 0, true); // flags
-    localHeader.setUint16(8, 0, true); // method: stored
+    localHeader.setUint16(8, method, true);
     localHeader.setUint16(10, time, true);
     localHeader.setUint16(12, date, true);
     localHeader.setUint32(14, crc, true);
-    localHeader.setUint32(18, size, true); // compressed size
+    localHeader.setUint32(18, packed.length, true); // compressed size
     localHeader.setUint32(22, size, true); // uncompressed size
     localHeader.setUint16(26, nameBytes.length, true);
     localHeader.setUint16(28, 0, true); // extra field length
 
-    localParts.push(new Uint8Array(localHeader.buffer), nameBytes, entry.data);
+    localParts.push(new Uint8Array(localHeader.buffer), nameBytes, packed);
 
     const centralHeader = new DataView(new ArrayBuffer(46));
     centralHeader.setUint32(0, 0x02014b50, true);
     centralHeader.setUint16(4, 20, true); // version made by
     centralHeader.setUint16(6, 20, true); // version needed
     centralHeader.setUint16(8, 0, true); // flags
-    centralHeader.setUint16(10, 0, true); // method: stored
+    centralHeader.setUint16(10, method, true);
     centralHeader.setUint16(12, time, true);
     centralHeader.setUint16(14, date, true);
     centralHeader.setUint32(16, crc, true);
-    centralHeader.setUint32(20, size, true);
+    centralHeader.setUint32(20, packed.length, true);
     centralHeader.setUint32(24, size, true);
     centralHeader.setUint16(28, nameBytes.length, true);
     centralHeader.setUint16(30, 0, true); // extra field length
@@ -97,7 +101,7 @@ export function createZip(entries: ZipEntryInput[]): Uint8Array {
 
     centralParts.push(new Uint8Array(centralHeader.buffer), nameBytes);
 
-    offset += localHeader.byteLength + nameBytes.length + size;
+    offset += localHeader.byteLength + nameBytes.length + packed.length;
   }
 
   const centralStart = offset;

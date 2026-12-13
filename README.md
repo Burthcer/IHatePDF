@@ -13,13 +13,13 @@
 ![Runs offline](https://img.shields.io/badge/runs-100%25_offline-247a48?style=flat-square)
 [![License: MIT](https://img.shields.io/badge/license-MIT-171612?style=flat-square)](LICENSE)
 
-**New in [2.2.4](https://github.com/Burthcer/IHatePDF/releases/tag/v2.2.4):** tighter security, so a harmful PDF or Word file can't reach the rest of your PC, and "Show in folder" works for file names with spaces. Older versions: [all releases](https://github.com/Burthcer/IHatePDF/releases).
+**New in [2.3.1](https://github.com/Burthcer/IHatePDF/releases/tag/v2.3.1):** tighter security, so a harmful PDF or Word file can't reach the rest of your PC, and "Show in folder" works for file names with spaces. [2.3.0](https://github.com/Burthcer/IHatePDF/releases/tag/v2.3.0) rebuilt PDF to Word and Word to PDF and added Combos. Older versions: [all releases](https://github.com/Burthcer/IHatePDF/releases).
 
 <br>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/home-dark.png">
-  <img src="docs/screenshots/home-light.png" alt="IHatePDF home screen with all 28 tools" width="900">
+  <img src="docs/screenshots/home-light.png" alt="IHatePDF home screen with all 28 tools and Combos" width="900">
 </picture>
 
 </div>
@@ -30,6 +30,8 @@
 
 - **Edit the actual text.** Double-click any paragraph and retype it, like in Word. The paragraph reflows in the document's own font, and the old characters are removed from the file, not hidden under a white box.
 - **Compress to the size you need.** Choose a preset, or type a target like `2 MB` and it finds the best quality that fits. A 10 MB scan becomes 1.7 MB for a 2 MB target.
+- **Conversions keep the layout.** PDF to Word gives real text with the page's fonts, colors, lists, tables, columns, headers and pictures, not pictures of pages. Word to PDF reads styles, numbering, headers and footers the way Word does.
+- **Chain two tools.** A Combo runs one tool and opens its result in the next, each with its full screen: photos to a small PDF, merge then compress, or any pair you pick.
 - **Split into named parts.** Give each part its own pages and file name; every page is outlined in its part's colour, and pages in two parts or in none are pointed out.
 - **Your files never leave your computer.** There's no server and nothing to upload to. Every tool runs locally, and the app works with the network unplugged.
 - **Send files to a phone.** Share files or whole folders to any phone on the same Wi-Fi with a QR code. Nothing goes through the internet. See [Share to phone](#share-to-phone).
@@ -49,6 +51,17 @@
     <td width="50%"><img src="docs/screenshots/share-setup.png" alt="Share to phone: pick files or a folder, then show a QR code"><br><sub><b>Share to phone</b> — pick files or a folder, scan the QR code on the phone.</sub></td>
   </tr>
 </table>
+
+---
+
+## Combos
+
+A Combo is two (sometimes three) tools in a row. Every step is the tool's normal screen with all its options; when it finishes, its result opens in the next step by itself, and only the last result is saved.
+
+- **Ready made:** Photos → small PDF, Merge + compress, Word → small PDF, Compress + split, and Mix anything → one PDF (PDFs, photos and Office files in your order).
+- **Make your own:** pick the first tool and the second from the same tiles as the home screen. Only pairs that work together are offered, and the app remembers yours.
+
+<img src="docs/screenshots/combos.png" alt="Make your own combo: two tool grids" width="900">
 
 ---
 
@@ -81,9 +94,10 @@ Need nothing but a browser? The same app runs as a web page. See [Run it in a br
 |---|---|
 | ✏️ **Edit** | **Edit PDF** — retype text, move/resize/delete text and images, add text, images, shapes, highlights, whiteout · **Sign** — draw, type or upload · **Fill forms** · **Watermark** — text or image · **Page numbers** · **Redact** — draw boxes or search, removed for good |
 | 🗂️ **Organize** | **Merge** · **Split** — named, colour-coded parts with their own page ranges (one PDF each), every N pages, or one file per page · **Organize pages** · **Rotate** · **Crop** · **Compare** — word-level diff plus visual overlay |
-| 📤 **Convert from PDF** | **Word** — headings, lists, tables, bold/italic · **Excel** — detected tables · **PowerPoint** — editable text boxes · **JPG/PNG** — up to 600 dpi · **Markdown** |
-| 📥 **Convert to PDF** | **Images** · **Word** · **Excel** · **PowerPoint** · **HTML** — real, selectable text · **Scan** — camera with perspective correction |
+| 📤 **Convert from PDF** | **Word** — editable text that keeps fonts, colors, lists, tables, columns, headers, footers and pictures · **Excel** — detected tables · **PowerPoint** — editable text boxes · **JPG/PNG** — up to 600 dpi · **Markdown** |
+| 📥 **Convert to PDF** | **Images** — one PDF, or split into several · **Word** · **Excel** · **PowerPoint** · **HTML** — real, selectable text · **Scan** — camera with perspective correction |
 | ⚡ **Optimize** | **Compress** — Light / Balanced / Smallest or a custom size · **Repair** — recovers damaged and cut-off files · **PDF/A** — archival |
+| 🔗 **Combos** | two tools in a row, ready made or your own |
 | 📱 **Share** | **Share to phone** — files and folders to a phone on the same Wi-Fi, by QR code |
 | 🔒 **Security** | **Protect** — AES-256 password, printing/copying limits · **Unlock** — RC4 and AES files you have the password for |
 
@@ -123,8 +137,9 @@ The original TypeScript engines are still inside as a safety net: when the Rust 
 ## How it works
 
 Everything runs on your machine:
-- **The Rust core** does Compress, Merge, Split, Organize, Rotate, Crop, Redact, Watermark, Page numbers, Sign, Repair, Word / PowerPoint / Excel / HTML to PDF, PDF to PowerPoint and the Edit PDF engine. **PDFium** draws pages, thumbnails and PDF to JPG.
-- **TypeScript engines** ([pdf-lib](https://pdf-lib.js.org/), [pdf.js](https://mozilla.github.io/pdf.js/) in Web Workers) run when the Rust engine declines a job, for password-protected files, and for Protect, Unlock, Forms, PDF/A and the Compare word diff. The browser version of the app uses them alone.
+- **The Rust core** does Compress, Merge, Split, Organize, Rotate, Crop, Redact, Watermark, Page numbers, Sign, Repair, Word / PowerPoint / Excel / HTML to PDF and the Edit PDF engine. **PDFium** draws pages, thumbnails and PDF to JPG.
+- **TypeScript engines** ([pdf-lib](https://pdf-lib.js.org/), [pdf.js](https://mozilla.github.io/pdf.js/) in Web Workers) run when the Rust engine declines a job, for password-protected files, and for PDF to Word, PDF to PowerPoint, Protect, Unlock, Forms, PDF/A and the Compare word diff. The browser version of the app uses them alone.
+- **HEIC photos** are read with Windows' own decoder (Windows 11 has it; Windows 10 may need Microsoft's HEIF and HEVC extensions).
 - **The app window is locked down.** A strict Content Security Policy (no outside scripts, no plugins), no global Tauri API in the page, and the only links it may open are devbhamaria.com and this repository. The Rust side only reads and writes the app's own work folder, saves into Downloads\\IHatePDF, and shares only files you chose in the picker.
 - **PowerPoint to PDF** is a DrawingML renderer (`crates/ihp-core/src/pptx`): theme and master inheritance, gradients, transparency, shadows, preset shapes, pictures (including SVG), tables, charts and the fonts installed on your PC.
 

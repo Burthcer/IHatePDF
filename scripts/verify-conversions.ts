@@ -23,7 +23,9 @@ import { parseDocx } from '../src/features/wordToPdf/docxParser';
 import { convertDocxToPdf } from '../src/features/wordToPdf/renderDocxToPdf';
 import { imagesToPdf } from '../src/features/imageToPdf/imagesToPdf.worker';
 import { buildPptxFromPages } from '../src/features/pdfToPpt/buildPptx.worker';
-import { buildDocxFromPages } from '../src/features/pdfToWord/pdfToWord.worker';
+import { readScene } from '../src/features/pdfToWord/scene';
+import { layoutDocument } from '../src/features/pdfToWord/layout';
+import { buildDocx } from '../src/features/pdfToWord/buildDocx';
 import { mergePdfs } from '../src/features/merge/merge.worker';
 import { splitPdf } from '../src/features/split/split.worker';
 import { rotatePdfPages } from '../src/features/rotate/rotate.worker';
@@ -34,7 +36,7 @@ import { unlockPdf } from '../src/features/unlock/unlock.worker';
 import { applyWatermark } from '../src/features/watermark/watermark.worker';
 import { addPageNumbers } from '../src/features/pageNumbers/pageNumbers.worker';
 import { readZip } from '../src/services/zipReader';
-import type { PositionedPageText, StyledPageText } from '../src/types/worker';
+import type { PositionedPageText } from '../src/types/worker';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const FIXTURES_DIR = resolve(__dirname, '..', 'test-fixtures');
@@ -92,54 +94,6 @@ async function extractPositionedTextNode(pdfBuffer: Buffer): Promise<PositionedP
         fontSizePt: Math.hypot(it.transform[2], it.transform[3]) || 12,
       }));
     pages.push({ pageNumber: i, widthPt: viewport.width, heightPt: viewport.height, items });
-  }
-  return pages;
-}
-
-async function extractStyledParagraphsNode(pdfBuffer: Buffer): Promise<StyledPageText[]> {
-  const doc = await getDocument({ data: new Uint8Array(pdfBuffer) }).promise;
-  const pages: StyledPageText[] = [];
-  for (let i = 1; i <= doc.numPages; i++) {
-    const page = await doc.getPage(i);
-    const textContent = await page.getTextContent();
-    const rawItems = (textContent.items as any[]).filter((it) => 'str' in it);
-
-    const paragraphs: Array<{ text: string; fontSizePt: number }> = [];
-    let currentText = '';
-    let currentSizes: number[] = [];
-    let prevY: number | null = null;
-    const flush = () => {
-      const text = currentText.trim();
-      if (text) {
-        const avgSize = currentSizes.reduce((a, b) => a + b, 0) / Math.max(1, currentSizes.length);
-        paragraphs.push({ text, fontSizePt: avgSize || 12 });
-      }
-      currentText = '';
-      currentSizes = [];
-    };
-    for (const item of rawItems) {
-      if (item.str === '') continue;
-      const y = item.transform[5];
-      const size = Math.hypot(item.transform[2], item.transform[3]) || 12;
-      const h = item.height || size || 10;
-      if (prevY === null) {
-        currentText = item.str;
-      } else {
-        const gap = Math.abs(prevY - y);
-        if (gap > h * 1.6) {
-          flush();
-          currentText = item.str;
-        } else if (gap > h * 0.3) {
-          currentText += ' ' + item.str;
-        } else {
-          currentText += item.str;
-        }
-      }
-      currentSizes.push(size);
-      prevY = y;
-    }
-    flush();
-    pages.push({ pageNumber: i, paragraphs });
   }
   return pages;
 }
@@ -235,16 +189,19 @@ async function runAllTests() {
     assert(pdf.getPageCount() === 2, `PDF has ${pdf.getPageCount()} pages`);
   });
 
-  await check('PDF -> DOCX (buildDocxFromPages): generates valid .docx with structured paragraphs', async () => {
-    const pages = await extractStyledParagraphsNode(pdfBuffer);
-    assert(pages.length === 4, `Expected 4 pages extracted from test-multi.pdf, got ${pages.length}`);
-
-    const res = await buildDocxFromPages(pages, 'test-multi.pdf');
-    assert(res.buffer.byteLength > 1000, `DOCX buffer size ${res.buffer.byteLength} is too small`);
-    assert(res.mimeType.includes('wordprocessingml'), `Unexpected mime type ${res.mimeType}`);
-
-    const zipEntries = await readZip(new Uint8Array(res.buffer));
+  await check('PDF -> DOCX: keeps every page and its text as real paragraphs', async () => {
+    const doc = await getDocument({ data: new Uint8Array(pdfBuffer.slice(0)) }).promise;
+    const scenes = [];
+    for (let p = 1; p <= doc.numPages; p++) scenes.push(await readScene(doc as never, p));
+    const model = layoutDocument(scenes);
+    assert(model.pages.length === 4, `Expected 4 pages from test-multi.pdf, got ${model.pages.length}`);
+    const buffer = await buildDocx(model, { pageBreaks: true });
+    const zipEntries = await readZip(new Uint8Array(buffer));
     assert(zipEntries.has('word/document.xml'), 'DOCX zip is missing word/document.xml');
+    const xml = new TextDecoder().decode(zipEntries.get('word/document.xml')!);
+    const words = scenes.flatMap((s) => s.runs.map((r) => r.text.trim())).filter((w) => /^\w+$/.test(w));
+    assert(words.length > 0 && words.every((w) => xml.includes(w)), 'text from the PDF is missing in the Word file');
+    assert(!xml.includes('<pic:pic'), 'a text-only page was turned into a picture');
   });
 
   await check('PDF -> PPTX (buildPptxFromPages): generates valid .pptx with positioned text & slides', async () => {

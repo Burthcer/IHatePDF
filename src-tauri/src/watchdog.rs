@@ -243,7 +243,7 @@ impl Watchdog {
             s.over_since = None;
             drop(s);
             if let Some(w) = app.get_webview_window("main") {
-                if let Ok(url) = "http://tauri.localhost/index.html?recovered=memory".parse() {
+                if let Ok(url) = format!("http://tauri.localhost/index.html?recovered={}", if low || limit < l.budget { "system" } else { "memory" }).parse() {
                     let _ = w.navigate(url);
                 }
             }

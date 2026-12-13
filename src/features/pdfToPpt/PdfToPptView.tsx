@@ -6,12 +6,19 @@ import { useToolRunner } from '../../hooks/useToolRunner';
 import { openPdfJsDocument, type PdfJsSource } from '../../services/pdfWorkerSetup';
 import { memoryManager } from '../../services/memoryManager';
 import { startJob } from '../../services/memoryGuard';
-import { WorkerClient } from '../../services/workerClient';
+import { readSlides } from '../pdfToWord/convert';
 import { getTool } from '../../constants/tools';
-import { stripTextNative, textBoxesNative } from './strip.native';
 import { buildPptxNative } from './buildPptx.native';
 import type { PDFFile } from '../../types/pdf';
-import type { BuildPptxPayload, OfficeConversionResult, PptTextBox, PptxSlideImage } from '../../types/worker';
+import type { BuildPptxPayload, OfficeConversionResult, PptxSlideImage } from '../../types/worker';
+
+const dataUrl = (blob: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result as string);
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(blob);
+  });
 
 interface PdfToPptViewProps {
   initialFiles?: PDFFile[];
@@ -57,44 +64,28 @@ export const PdfToPptView: React.FC<PdfToPptViewProps> = ({ initialFiles = [], o
 
   const execute = async () => {
     setPrepError(null);
-    let client: WorkerClient | null = null;
     try {
-      let source: PdfJsSource = file.data;
-      let textBoxes: PptTextBox[][] | undefined;
       if (mode === 'editable') {
-        // Desktop app: Rust finds the text boxes (same boxes as the TypeScript engine on 242 test files) and PDFium
-        // strips the text for the backgrounds (same pixels); whichever can't, the worker does.
-        const native = await stripTextNative(file.data);
-        const nativeBoxes = await textBoxesNative(file.data);
-        if (native && nativeBoxes) {
-          source = native;
-          textBoxes = nativeBoxes;
-        } else {
-          client = new WorkerClient(() => new Worker(new URL('./extract.worker.ts', import.meta.url), { type: 'module' }));
-          const res = await client.call<{ background: ArrayBuffer | null; pages: Array<{ boxes: PptTextBox[] }> }>('EXTRACT_FOR_PPT', { buffer: file.data, skipBackground: !!native }, [], (p, stage) =>
-            setPrep({ progress: p * 0.4, stage })
-          );
-          source = native ?? res.background!;
-          textBoxes = res.pages.map((p) => p.boxes);
-        }
+        const read = await readSlides(file.data, (stage, done) => setPrep({ progress: done * 80, stage }));
+        const slides: PptxSlideImage[] = [];
+        for (const s of read) slides.push({ dataUrl: await dataUrl(s.background), widthPt: s.widthPt, heightPt: s.heightPt });
+        setPrep(null);
+        await runner.run('BUILD_PPTX', { slides, styled: read.map((s) => s.boxes), fileName: file.name } satisfies BuildPptxPayload);
+        return;
       }
       // Desktop app: Rust renders the pages (PDFium) and writes the .pptx; any failure falls through to pdf.js + pptxgenjs.
-      if (source instanceof ArrayBuffer || source instanceof Blob) {
-        const done = await buildPptxNative(source, textBoxes, file.name, (p, stage) => setPrep({ progress: 40 + p * 0.55, stage }));
-        if (done) {
-          setPrep(null);
-          runner.setResult(done);
-          return;
-        }
+      const done = await buildPptxNative(file.data, undefined, file.name, (p, stage) => setPrep({ progress: p * 0.95, stage }));
+      if (done) {
+        setPrep(null);
+        runner.setResult(done);
+        return;
       }
-      const slides = await renderSlides(source, 1600, (i, n) => setPrep({ progress: 40 + (i / n) * 55, stage: `Rendering slide ${i} of ${n}…` }));
+      const slides = await renderSlides(file.data, 1600, (i, n) => setPrep({ progress: (i / n) * 95, stage: `Rendering slide ${i} of ${n}…` }));
       setPrep(null);
-      const payload: BuildPptxPayload = { slides, textBoxes, fileName: file.name };
-      await runner.run('BUILD_PPTX', payload);
+      await runner.run('BUILD_PPTX', { slides, fileName: file.name } satisfies BuildPptxPayload);
     } catch (err) {
       setPrepError(err instanceof Error ? err.message : String(err));
     } finally {
-      client?.terminate();
       setPrep(null);
     }
   };
@@ -133,7 +124,7 @@ export const PdfToPptView: React.FC<PdfToPptViewProps> = ({ initialFiles = [], o
       <Panel className="p-6 space-y-2 text-sm">
         {mode === 'editable' ? (
           <>
-            <p>Each page becomes a slide. The text is taken out of the page and put back as real PowerPoint text boxes — same position, size, color and weight — over a background with everything else.</p>
+            <p>Each page becomes a slide. The text is taken out of the page and put back as real PowerPoint text boxes — same position, size, font, color and weight — over a background with everything else.</p>
             <p className="text-xs text-muted">If a font isn’t installed on the computer opening the deck, PowerPoint substitutes a similar one.</p>
           </>
         ) : (

@@ -91,7 +91,25 @@ Manual checks that need Dev at the laptop: the SmartScreen "More info → Run an
 
 ## Runs
 
-### 2026-12-12 · v2.2.4 security hardening (CSP, no global Tauri, narrowed capabilities, path checks), local release build
+### 2026-12-13 (evening) · v2.3.1: 2.3.0 merged into the security branch, local release build
+
+`security-hardening` with `main` (2.3.0) merged in; `npm run build` + `cargo build --release`, exe run with `--remote-debugging-port=9444` (9333 was taken by another program's WebView; 9222 is the Android agent's).
+
+- **`csp-probe.mjs`:** all checks refused as before; the only CSP message is the probe's own injected inline script.
+- **`all-tools.mjs`:** 27/29, the usual Compress (upload limit) and autoSave (download event); no CSP messages.
+- **`combos.mjs`:** all pass except the two that start with Compress (`first compress`, `presets split`): `setInputFiles` times out on the big Compress input over the debug port, the same limit as all-tools' Compress.
+- `scripts/test-staged-inputs.ts` (new in 2.3.0) mocked `window.__TAURI__`; it now mocks `__TAURI_INTERNALS__`, which `@tauri-apps/api` calls. `npm test` all pass; `tsc -b --force` clean.
+- HEIC (`heic_to_jpeg`, new in 2.3.0) goes through `in_work_dir`, so it gets the stricter path check. App closed after testing.
+
+### 2026-12-13 · v2.3.0: conversions rebuilt, Combos on the tools' own screens
+
+**Conversions against Microsoft Office's own output** (`scripts/fidelity/`; "look" = likeness of blurred pages), before → after: PDF → Word 41–90% → 88–99%; Word → PDF 62–89% → 88–100%; PDF → PowerPoint 87–98% → 87–99% with styling kept. PowerPoint and Excel to PDF unchanged (88–100%, 91%). Scanned PDFs still become pictures (no text recognition).
+
+**Combos** (`scripts/e2e/combos.mjs`): every tool as a first step (19) and as a second step (18), driven the same way as alone, plus the presets and the saved pairs: all pass.
+
+**Fixed:** files locked by the app's own Protect (up to 2.2.3) were not seen as locked: Compress saved an empty file and Merge dropped their pages; a damaged .xlsx became a page of garbage; unreadable pictures showed no message; the memory restart notice blamed the job when Windows itself was low.
+
+### 2026-12-12 · v2.2.4 security hardening (released as 2.3.1 after merging 2.3.0) (CSP, no global Tauri, narrowed capabilities, path checks), local release build
 
 Branch `security-hardening` off `main`, worktree `Desktop\Ihatepdf-security`; `npm run build` + `cargo build --release`, exe run with `--remote-debugging-port=9333` (9222 was the Android agent's adb-forwarded WebView, left alone).
 

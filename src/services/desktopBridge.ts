@@ -6,6 +6,8 @@
 import { invoke as tauriInvoke, isTauri, type InvokeArgs, type InvokeOptions } from '@tauri-apps/api/core';
 import { listen as tauriListen } from '@tauri-apps/api/event';
 
+import { readHeicPhotos } from './heic';
+
 if (isTauri() && !window.ihpDesktop) {
   const invoke = (cmd: string, args?: unknown, opts?: InvokeOptions): Promise<any> => tauriInvoke(cmd, args as InvokeArgs, opts);
   const listen = (name: string) => (cb: (v: any) => void) => {
@@ -52,6 +54,9 @@ if (isTauri() && !window.ihpDesktop) {
     },
   };
   window.ihpDesktop = bridge as unknown as typeof window.ihpDesktop;
+  // The WebView can't read HEIC photos; Windows can (WIC), so they are turned into JPEG as they are picked.
+  readHeicPhotos((path) => invoke('heic_to_jpeg', { path }).then((p) => p as string, () => ''));
+  dropIntoPicker();
 
   // The WebView blocks new windows, so target=_blank links did nothing: open web links in the default browser.
   document.addEventListener('click', (e) => {
@@ -59,5 +64,39 @@ if (isTauri() && !window.ihpDesktop) {
     if (!a || !/^https?:/i.test(a.href) || new URL(a.href).origin === location.origin) return;
     e.preventDefault();
     void invoke('plugin:opener|open_url', { url: a.href }).catch((err) => console.warn('Could not open link:', err));
+  });
+}
+
+/**
+ * Files dropped where nothing takes them go to the screen's file button, as if picked there: the combo and multi-file
+ * Compress screens only have buttons (made for the phone), and elsewhere a drop beside the box would be lost.
+ * HEIC photos always go that way, because only picked files are converted (heic.ts).
+ */
+function dropIntoPicker() {
+  const files = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
+  const picker = () => document.querySelector<HTMLInputElement>('input[type=file]:not([capture]):not([disabled])');
+  const give = (e: DragEvent, input: HTMLInputElement) => {
+    e.preventDefault();
+    const list = new DataTransfer();
+    for (const f of Array.from(e.dataTransfer!.files).slice(0, input.multiple ? undefined : 1)) list.items.add(f);
+    input.files = list.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  document.addEventListener('dragover', (e) => files(e) && picker() && e.preventDefault());
+  // Capture: HEIC, before the drop box under the pointer takes the original.
+  document.addEventListener(
+    'drop',
+    (e) => {
+      const input = picker();
+      if (!input || !/image/.test(input.accept) || !Array.from(e.dataTransfer?.files ?? []).some((f) => /\.(heic|heif)$/i.test(f.name))) return;
+      e.stopPropagation();
+      give(e, input);
+    },
+    true
+  );
+  // Bubbling: only what no drop box has taken (they call preventDefault).
+  document.addEventListener('drop', (e) => {
+    const input = picker();
+    if (input && !e.defaultPrevented && e.dataTransfer?.files.length) give(e, input);
   });
 }

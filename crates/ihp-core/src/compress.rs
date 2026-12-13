@@ -847,7 +847,7 @@ pub fn compress(input: &Path, output: &Path, level: Level, progress: Progress) -
     }
     progress(5, "Reading document...");
     let mut doc = Document::load(input)?;
-    if doc.is_encrypted() {
+    if doc.is_encrypted() || doc.trailer.has(b"Encrypt") {
         return Err(Error::Encrypted);
     }
     report.pages = doc.get_pages().len();

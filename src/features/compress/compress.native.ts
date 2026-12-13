@@ -6,7 +6,7 @@ import { invoke as tauriInvoke, type InvokeArgs } from '@tauri-apps/api/core';
  */
 
 import type { CompressPayload, ProcessedPdfResult } from '../../types/worker';
-import { inputBytes, onNativeProgress, stageInput, type NativeHandler } from '../../services/nativeWorker';
+import { hasInlineEncrypt, inputBytes, onNativeProgress, stageInput, type NativeHandler } from '../../services/nativeWorker';
 
 /** Above this the TypeScript engine's lazy, streaming reader is the safer way to read the file. */
 const MAX_NATIVE_BYTES = 1024 * 1024 * 1024;
@@ -14,7 +14,7 @@ const MAX_NATIVE_BYTES = 1024 * 1024 * 1024;
 const invoke = (cmd: string, args: InvokeArgs): Promise<any> => tauriInvoke(cmd, args);
 
 export const compressNative: NativeHandler = async (p: CompressPayload, ctx) => {
-  if (inputBytes(p.fileBuffer) > MAX_NATIVE_BYTES) return null;
+  if (inputBytes(p.fileBuffer) > MAX_NATIVE_BYTES || (await hasInlineEncrypt(p.fileBuffer))) return null;
   const desktop = window.ihpDesktop!;
   const id = crypto.randomUUID();
   ctx.progress(2, 'Preparing...');

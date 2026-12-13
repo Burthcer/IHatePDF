@@ -12,6 +12,7 @@ import * as XLSX from 'xlsx';
 import { PDFDocument, rgb } from 'pdf-lib';
 import { collectText, fontCollection } from '../../services/fonts';
 import { sealPage } from '../../services/pageTree';
+import { notOfficeMessage } from '../../services/zipReader';
 import type {
   WorkerRequest,
   XlsxToPdfPayload,
@@ -42,7 +43,10 @@ export async function convertXlsxToPdf(
   if (!fileBuffer) throw new Error('No Excel file provided.');
 
   onProgress?.(15, 'Reading workbook...');
-  const workbook = XLSX.read(new Uint8Array(fileBuffer), { type: 'array', cellDates: true });
+  // SheetJS reads any bytes as CSV text: a damaged .xlsx would become a page of garbage.
+  const bytes = new Uint8Array(fileBuffer);
+  if (/\.xls[xm]$/i.test(fileName) && !(bytes[0] === 0x50 && bytes[1] === 0x4b)) throw new Error(notOfficeMessage(bytes));
+  const workbook = XLSX.read(bytes, { type: 'array', cellDates: true });
   if (workbook.SheetNames.length === 0) throw new Error('This workbook has no sheets.');
 
   const sheets = workbook.SheetNames.map((name) => {

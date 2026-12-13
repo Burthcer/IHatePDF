@@ -1,6 +1,6 @@
-# IHatePDF v2.2.4
+# IHatePDF v2.3.1
 
-The desktop app on **Tauri** with a **Rust core** (since 2.0). 2.2.4 is a security update: the app window is locked down so a harmful document can't reach the rest of your PC.
+The desktop app on **Tauri** with a **Rust core** (since 2.0). 2.3.1 is a security update: the app window is locked down so a harmful document can't reach the rest of your PC.
 
 ## Install
 
@@ -8,7 +8,7 @@ The desktop app on **Tauri** with a **Rust core** (since 2.0). 2.2.4 is a securi
 2. Run it. If Windows says *"Windows protected your PC"*, click **More info → Run anyway**. The installer isn't code-signed.
 3. It installs for your Windows account only (no administrator permission). Updating from 2.x installs over it. Coming from 1.x: uninstall 1.x first from *Settings → Apps*. Your saved files are never touched. It needs Microsoft Edge WebView2, which is part of Windows 10 and 11.
 
-## New in 2.2.4
+## New in 2.3.1
 
 - **Content Security Policy.** The app window now only runs its own scripts: no outside scripts, no inline scripts, no plugins (`object-src 'none'`). Before, it had no policy at all.
 - **No global Tauri API in the page.** The page imports only the two calls it uses (`invoke`, `listen`), and the window is only allowed to listen to app events. It can no longer close or move windows or use the other built-in Tauri commands.
@@ -16,7 +16,20 @@ The desktop app on **Tauri** with a **Rust core** (since 2.0). 2.2.4 is a securi
 - **Files:** the Rust commands only read and write the app's own work folder (paths are resolved, so `..` or links can't lead outside it). "Show in folder" only works for files in Downloads\\IHatePDF. Share to phone only lists and shares files and folders you chose in its picker.
 - **Fixed:** "Show in folder" opened Documents instead of the file when the file name had a space (for example `report (2).pdf`).
 
-Changes since 2.2.3: [v2.2.3...v2.2.4](https://github.com/Burthcer/IHatePDF/compare/v2.2.3...v2.2.4).
+Changes since 2.3.0: [v2.3.0...v2.3.1](https://github.com/Burthcer/IHatePDF/compare/v2.3.0...v2.3.1).
+
+## New in 2.3.0
+
+**Please update if you use Protect.** Files locked with the app's own Protect tool (up to 2.2.3) were not recognised as locked: Compress could save an empty file and Merge could leave their pages out, both reporting success. The originals were never changed.
+
+- **PDF to Word** was rebuilt. It gives editable text that keeps fonts, sizes, colors, underline, lists, tables with their shading, columns, headers, footers and pictures, instead of losing the layout.
+- **Word to PDF** was rebuilt. Bullets, numbering, headers, footers, theme fonts, tables and pictures come out as in Word.
+- **PDF to PowerPoint** keeps bold, italic, color and fonts inside each text box.
+- **Combos:** run one tool and continue in the next with the result, each step with its full screen. Five ready made, or pick your own pair.
+- **Images to PDF** can split into several PDFs. **Compress** also takes pictures, Word, Excel and PowerPoint files, several at once. **HEIC** photos work. Recent tools sit above the list, and screens animate.
+- Also fixed: a damaged .xlsx became a page of garbage, unreadable pictures showed no message.
+
+Scanned PDFs still convert to pictures of the pages: there is no text recognition yet.
 
 ## New in 2.2.3
 
@@ -66,7 +79,7 @@ Changes since 2.2.0: [v2.2.0...v2.2.1](https://github.com/Burthcer/IHatePDF/comp
 
 **In Rust:** Compress, Merge, Split, Organize pages, Rotate, Crop, Images to PDF (and Scan to PDF), PDF to JPG/PNG, Redact, Watermark, Page numbers, Sign, Repair (PDFium), Word, PowerPoint, Excel and HTML to PDF, PDF to PowerPoint, page previews and text reading (PDFium). Each falls back to the 1.4.0 engine for anything it can't handle, so a tool never does worse than before. Edit PDF, Forms, PDF/A, Protect, Unlock and Compare keep the 1.4.0 engines.
 
-## How 2.2.4 was tested
+## How 2.3.1 was tested
 
 - The desktop app built from this code (release build): every tool end to end (`scripts/e2e/all-tools.mjs`), 27 of 29 with the two usual harness limits (Compress's 44 MB input is over the debug port's upload limit, so Compress was run with `scripts/e2e/tauri.mjs` instead and saved its result; autoSave waits for a browser download). No Content Security Policy errors in any tool.
 - `scripts/e2e/csp-probe.mjs` (new) against the app: no global Tauri API; an injected inline script is blocked; reading `C:\\Windows\\win.ini` or a `..` path through the output commands is refused; Share refuses files that weren't picked; opening example.com and closing the window from the page are refused.

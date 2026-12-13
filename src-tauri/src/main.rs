@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod native;
+mod heic;
 mod share;
 mod watchdog;
 mod output;
@@ -101,7 +102,8 @@ fn main() {
             share::share_describe,
             share::share_start,
             share::share_stop,
-            share::share_set_minutes
+            share::share_set_minutes,
+            heic::heic_to_jpeg
         ])
         .setup(|app| {
             output::clean_work_dir();

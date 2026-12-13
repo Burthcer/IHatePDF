@@ -4,6 +4,7 @@ import { Header } from './components/common/Header';
 import { Footer } from './components/common/Footer';
 import { SystemNotice } from './components/common/SystemNotice';
 import { Home } from './components/home/Home';
+import { comboFromHash } from './features/combos/presets';
 import { memoryManager } from './services/memoryManager';
 import { logToolOpen } from './services/usageLog';
 import { clearNotice } from './services/notices';
@@ -37,6 +38,7 @@ const CompareView = lazy(() => import('./features/compare/CompareView').then((m)
 const ScanToPdfView = lazy(() => import('./features/scanToPdf/ScanToPdfView').then((m) => ({ default: m.ScanToPdfView })));
 const EditPdfView = lazy(() => import('./features/editPdf/EditPdfView').then((m) => ({ default: m.EditPdfView })));
 const HtmlToPdfView = lazy(() => import('./features/htmlToPdf/HtmlToPdfView').then((m) => ({ default: m.HtmlToPdfView })));
+const ComboRunner = lazy(() => import('./features/combos/ComboRunner').then((m) => ({ default: m.ComboRunner })));
 const ShareView = lazy(() => import('./features/share/ShareView').then((m) => ({ default: m.ShareView })));
 const RedactView = lazy(() => import('./features/redact/RedactView').then((m) => ({ default: m.RedactView })));
 
@@ -82,12 +84,14 @@ function toolFromHash(): ToolType | null {
 export function App() {
   const [activeTool, setActiveTool] = useState<ToolType | null>(toolFromHash);
   const [files, setFiles] = useState<PDFFile[]>([]);
+  const [combo, setCombo] = useState(comboFromHash);
   // Remount the tool when it's reopened so it starts from a clean slate.
   const [session, setSession] = useState(0);
 
   useEffect(() => {
     const onHash = () => {
       const next = toolFromHash();
+      setCombo(comboFromHash());
       setActiveTool((prev) => {
         if (prev !== next) {
           memoryManager.revokeAllUrls();
@@ -129,7 +133,11 @@ export function App() {
       <Header onHome={goHome} />
       <SystemNotice />
       <main className="flex-1">
-        {View ? (
+        {combo && !View ? (
+          <Suspense fallback={null}>
+            <ComboRunner key={combo} id={combo} views={VIEWS} onExit={() => (window.location.hash = '')} />
+          </Suspense>
+        ) : View ? (
           <Suspense
             fallback={
               <div className="flex items-center justify-center gap-2 py-24 text-sm text-muted">
