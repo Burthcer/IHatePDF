@@ -1,4 +1,5 @@
 pub mod afm;
+pub mod cad;
 pub mod compress;
 pub mod docx;
 pub mod editpdf;

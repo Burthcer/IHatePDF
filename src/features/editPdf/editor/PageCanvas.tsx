@@ -104,6 +104,7 @@ function InlineEditor({
   lineHeight,
   indent,
   background,
+  fitLines,
   onDone,
 }: {
   initial: string;
@@ -116,16 +117,21 @@ function InlineEditor({
   lineHeight: number;
   indent: number;
   background: string | null;
+  /** Lines the untouched paragraph has in the PDF: a wider stand-in font (no Calibri on phones) is shrunk to fit them. */
+  fitLines?: number;
   onDone: (text: string | null, heightPt?: number) => void;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
+  const [fit, setFit] = useState(1);
+  // Phones never draw text under 8 px: small text is drawn larger and the whole box scaled down instead.
+  const up = Math.max(1, 12 / (style.fontSize * zoom));
   const [value, setValue] = useState(initial);
   const done = useRef(false);
 
   const finish = (text: string | null) => {
     if (done.current) return;
     done.current = true;
-    const h = ref.current ? ref.current.scrollHeight / zoom : undefined;
+    const h = ref.current ? ref.current.scrollHeight / (zoom * up) : undefined;
     onDone(text, h);
   };
 
@@ -136,9 +142,28 @@ function InlineEditor({
     ta.style.height = `${ta.scrollHeight}px`;
     if (width === null) {
       ta.style.width = '0px';
-      ta.style.width = `${Math.max(40, ta.scrollWidth + 4)}px`;
+      ta.style.width = `${Math.max(40 * up, ta.scrollWidth + 4)}px`;
     }
   }, [value, zoom, width, style.fontSize]);
+
+  // Once, before it shows: the original text must keep its original lines.
+  useLayoutEffect(() => {
+    const ta = ref.current;
+    if (!ta || !fitLines || width === null) return;
+    const room = (fitLines + 0.5) * lineHeight * zoom * up;
+    let k = 1;
+    const grow = () => {
+      ta.style.height = '0px';
+      return ta.scrollHeight;
+    };
+    while (k > 0.8 && grow() > room) {
+      k -= 0.03;
+      ta.style.fontSize = `${style.fontSize * zoom * up * k}px`;
+    }
+    ta.style.height = `${ta.scrollHeight}px`;
+    setFit(k);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const ta = ref.current;
@@ -169,17 +194,19 @@ function InlineEditor({
       style={{
         left: left * zoom,
         top: top * zoom,
-        width: width === null ? undefined : width * zoom,
-        fontSize: style.fontSize * zoom,
-        lineHeight: `${lineHeight * zoom}px`,
+        width: width === null ? undefined : width * zoom * up,
+        fontSize: style.fontSize * zoom * up * fit,
+        lineHeight: `${lineHeight * zoom * up}px`,
+        transform: up > 1 ? `scale(${1 / up})` : undefined,
+        transformOrigin: '0 0',
         fontFamily: cssFontFamily(style.fontChoice === 'original' ? fontName : undefined, family),
         fontWeight: style.bold ? 700 : 400,
         fontStyle: style.italic ? 'italic' : 'normal',
         color: style.color,
         textAlign: style.align,
-        textIndent: indent * zoom,
+        textIndent: indent * zoom * up,
         background: background ?? 'transparent',
-        boxShadow: background ? `0 0 0 ${3 * zoom}px ${background}` : undefined,
+        boxShadow: background ? `0 0 0 ${3 * zoom * up}px ${background}` : undefined,
         whiteSpace: width === null ? 'pre' : 'pre-wrap',
         caretColor: 'rgb(var(--accent))',
       }}
@@ -470,6 +497,7 @@ export const PageCanvas: React.FC<PageCanvasProps> = (props) => {
         <InlineEditor
           key={b.id}
           initial={e?.text ?? b.text}
+          fitLines={e?.text === undefined ? b.lines.length : undefined}
           style={style}
           fontName={b.fontName}
           zoom={zoom}

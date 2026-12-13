@@ -30,6 +30,12 @@ jobs:
           name: IHatePDF-Setup
           path: FinalApp/IHatePDF-Setup.exe
           if-no-files-found: error
+      # PDF to CAD bundles GNU LibreDWG (GPL v3): its source goes out with every release (third_party/libredwg).
+      - name: LibreDWG source for the release
+        shell: bash
+        run: |
+          curl -sSfL -o FinalApp/libredwg-0.14.tar.xz https://ftp.gnu.org/gnu/libredwg/libredwg-0.14.tar.xz
+          cp third_party/libredwg/libredwg-speed-patch.sh FinalApp/
       - name: Read version
         id: ver
         shell: bash
@@ -47,6 +53,9 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: IHatePDF v${{ steps.ver.outputs.version }}
           body_path: docs/RELEASE_NOTES.md
-          files: FinalApp/IHatePDF-Setup.exe
+          files: |
+            FinalApp/IHatePDF-Setup.exe
+            FinalApp/libredwg-0.14.tar.xz
+            FinalApp/libredwg-speed-patch.sh
           prerelease: ${{ contains(steps.ver.outputs.version, '-') }}
           make_latest: ${{ !contains(steps.ver.outputs.version, '-') }}

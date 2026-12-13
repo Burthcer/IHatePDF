@@ -15,6 +15,7 @@ import { memoryManager } from '../../services/memoryManager';
 import { getTool } from '../../constants/tools';
 import type { PDFFile } from '../../types/pdf';
 import type { ProcessedPdfResult, RedactionBox, RedactPdfPayload } from '../../types/worker';
+import { canvasBlob } from '../../services/canvasBlob';
 
 interface RedactViewProps {
   initialFiles?: PDFFile[];
@@ -152,11 +153,11 @@ export const RedactView: React.FC<RedactViewProps> = ({ initialFiles = [], onBac
     const ctx = canvas.getContext('2d', { alpha: false })!;
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    await pg.render({ canvasContext: ctx, viewport: vp, canvas }).promise;
+    await pg.render({ intent: 'print', canvasContext: ctx, viewport: vp, canvas }).promise;
     // The boxes are burned into the pixels: nothing underneath survives.
     ctx.fillStyle = '#000';
     boxesRef.current.filter((b) => b.pageIndex === idx).forEach((b) => ctx.fillRect(b.x * RENDER_SCALE, b.y * RENDER_SCALE, b.width * RENDER_SCALE, b.height * RENDER_SCALE));
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', 0.9));
+    const blob = await canvasBlob(canvas, 'image/jpeg', 0.9);
     const size = { width: canvas.width, height: canvas.height };
     canvas.width = 0;
     canvas.height = 0;

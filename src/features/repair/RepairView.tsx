@@ -11,6 +11,7 @@ import { MemoryLimitError, startJob } from '../../services/memoryGuard';
 import { getTool } from '../../constants/tools';
 import type { PDFFile } from '../../types/pdf';
 import type { ProcessedPdfResult, RepairPayload } from '../../types/worker';
+import { canvasBlob } from '../../services/canvasBlob';
 
 interface RepairViewProps {
   initialFiles?: PDFFile[];
@@ -34,8 +35,8 @@ async function renderAll(data: Blob, onPage: (i: number, n: number) => void): Pr
         const ctx = canvas.getContext('2d', { alpha: false })!;
         ctx.fillStyle = '#fff';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
-        await page.render({ canvasContext: ctx, viewport: vp, canvas }).promise;
-        const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', 0.9));
+        await page.render({ intent: 'print', canvasContext: ctx, viewport: vp, canvas }).promise;
+        const blob = await canvasBlob(canvas, 'image/jpeg', 0.9);
         canvas.width = 0;
         // Kept as a Blob (the browser pages big ones out to disk) and embedded from there.
         if (blob) out.push({ jpeg: blob, widthPt: vp.width / 2, heightPt: vp.height / 2 });

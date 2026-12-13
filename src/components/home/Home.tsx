@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, FileText, Search, X } from 'lucide-react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, DraftingCompass, FileText, Search, X } from 'lucide-react';
 import { CATEGORIES, TOOLS, takesPdf } from '../../constants/tools';
 import { toolIcon } from '../../constants/toolIcons';
 import { Dropzone } from '../common/Dropzone';
@@ -9,6 +9,9 @@ import { usePdfRenderer } from '../../hooks/usePdfRenderer';
 import type { PDFFile, ToolMetadata, ToolType } from '../../types/pdf';
 import { COMBOS } from '../../features/combos/presets';
 import { addRecent, readRecent } from '../../services/recent';
+
+const CadView = lazy(() => import('../../features/cad/CadView').then((m) => ({ default: m.CadView })));
+const cadFromHash = () => /^#\/cad(\/|$)/.test(window.location.hash);
 
 interface HomeProps {
   onOpenTool: (id: ToolType, files?: PDFFile[]) => void;
@@ -125,10 +128,21 @@ function FileChooser({ files, onPick, onCancel }: { files: PDFFile[]; onPick: (i
 }
 
 export const Home: React.FC<HomeProps> = ({ onOpenTool: openTool }) => {
+  const [cad, setCad] = useState(cadFromHash);
+  useEffect(() => {
+    const onHash = () => {
+      setCad(cadFromHash());
+      window.scrollTo({ top: 0 });
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
   const onOpenTool = (id: ToolType, withFiles?: PDFFile[]) => {
     addRecent(id);
     openTool(id, withFiles);
   };
+  // Drawings save files through the app (not a plain web page).
+  const inApp = !!window.ihpDesktop;
   const recent = readRecent()
     .map((id) => TOOLS.find((t) => t.id === id && t.id !== 'share'))
     .filter((t): t is ToolMetadata => !!t);
@@ -191,6 +205,14 @@ export const Home: React.FC<HomeProps> = ({ onOpenTool: openTool }) => {
 
   const firstMatch = filtered[0];
 
+  if (cad)
+    return (
+      <div key="cad" className="max-w-2xl mx-auto">
+        <Suspense fallback={null}>
+          <CadView onBack={() => (window.location.hash = '')} />
+        </Suspense>
+      </div>
+    );
   return (
     <div key="home" className="screen-home max-w-[1400px] mx-auto px-4 sm:px-6">
       {windowDrag && (
@@ -301,6 +323,9 @@ export const Home: React.FC<HomeProps> = ({ onOpenTool: openTool }) => {
               <div className="mt-10">
                 <h2 className="label-mono pb-2 mb-3 border-b border-line">Combos · Beta</h2>
                 <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-12">
+                  {inApp && (
+                    <ComboRow title="PDF to CAD (DWG)" body="Drawing PDFs into AutoCAD files." icon={DraftingCompass} onClick={() => (window.location.hash = '#/cad')} />
+                  )}
                   {COMBOS.map((c) => (
                     <ComboRow key={c.id} title={c.title} body={c.body} icon={c.icon} onClick={() => (window.location.hash = `#/combo/${c.id}`)} />
                   ))}

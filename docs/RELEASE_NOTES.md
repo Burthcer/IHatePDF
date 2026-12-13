@@ -1,12 +1,19 @@
-# IHatePDF v2.3.0
+# IHatePDF v2.4.0
 
-The desktop app on **Tauri** with a **Rust core** (since 2.0). 2.3.0 keeps the layout in conversions and adds Combos.
+The desktop app on **Tauri** with a **Rust core** (since 2.0). 2.4.0 adds PDF to CAD and reads scanned pages in PDF to Word.
 
 ## Install
 
-1. Download **IHatePDF-Setup.exe** below, under *Assets* (about 26 MB).
+1. Download **IHatePDF-Setup.exe** below, under *Assets* (about 39 MB).
 2. Run it. If Windows says *"Windows protected your PC"*, click **More info → Run anyway**. The installer isn't code-signed.
 3. It installs for your Windows account only (no administrator permission). Updating from 2.x installs over it. Coming from 1.x: uninstall 1.x first from *Settings → Apps*. Your saved files are never touched. It needs Microsoft Edge WebView2, which is part of Windows 10 and 11.
+
+## New in 2.4.0
+
+- **New: PDF to CAD (DWG).** Turns drawing PDFs (plans, sections, schematics made by CAD programs) into AutoCAD DWG files with real lines, arcs and text, ready to open in AutoCAD, BricsCAD or LibreCAD. It's on the home screen under Combos. It uses [LibreDWG](https://www.gnu.org/software/libredwg/) (GPL v3), which ships as two separate programs next to the app; its licence is in the install folder and its source is attached to every release.
+- **Scanned PDFs become editable text in PDF to Word.** Pages that are only a picture are read offline with [Tesseract](https://github.com/tesseract-ocr/tesseract) (English and Hindi) and come out as text you can edit, in the page's line sizes. Nothing leaves your computer. Pictures inside scanned pages are left out and bold isn't detected yet.
+- **Scan to PDF** finds the page by itself in a photo, with four looks: Original, Auto colour, Greyscale and Black & white document. Each page has draggable corners, rotate, reorder and delete.
+- PDF to Word can be stopped while it is still reading the pages.
 
 ## New in 2.3.0
 
@@ -18,8 +25,6 @@ The desktop app on **Tauri** with a **Rust core** (since 2.0). 2.3.0 keeps the l
 - **Combos:** run one tool and continue in the next with the result, each step with its full screen. Five ready made, or pick your own pair.
 - **Images to PDF** can split into several PDFs. **Compress** also takes pictures, Word, Excel and PowerPoint files, several at once. **HEIC** photos work. Recent tools sit above the list, and screens animate.
 - Also fixed: a damaged .xlsx became a page of garbage, unreadable pictures showed no message.
-
-Scanned PDFs still convert to pictures of the pages: there is no text recognition yet.
 
 ## New in 2.2.3
 

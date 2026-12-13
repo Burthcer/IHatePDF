@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path';
 
 const saveDir = join(homedir(), 'Downloads', 'IHatePDF');
 const before = new Set(existsSync(saveDir) ? readdirSync(saveDir) : []);
-const browser = await chromium.connectOverCDP('http://127.0.0.1:9222');
+const browser = await chromium.connectOverCDP(process.env.E2E_CDP || 'http://127.0.0.1:9222');
 const win = browser.contexts()[0].pages()[0];
 const errors = [];
 win.on('pageerror', (e) => errors.push(e.message));

@@ -15,6 +15,7 @@ import { wordToPdfNative } from '../features/wordToPdf/wordToPdf.native';
 import { excelToPdfNative } from '../features/excelToPdf/excelToPdf.native';
 import { pptToPdfNative } from '../features/pptToPdf/pptToPdf.native';
 import type { CompressPayload, ToolOutput } from '../types/worker';
+import { canvasBlob } from './canvasBlob';
 
 export type Level = CompressPayload['level'];
 export interface Squeeze {
@@ -112,7 +113,7 @@ async function encode(bitmap: ImageBitmap, type: string, side: number, quality: 
   const ctx = canvas.getContext('2d')!;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, type, quality));
+  const blob = await canvasBlob(canvas, type, quality);
   canvas.width = 0;
   if (!blob) throw new Error('This image is too large to re-encode on this phone.');
   return blob;

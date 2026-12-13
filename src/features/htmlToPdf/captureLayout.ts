@@ -7,6 +7,7 @@
  */
 
 import type { HtmlDisplayItem, HtmlPage } from '../../types/worker';
+import { canvasBlob } from '../../services/canvasBlob';
 
 const PX_TO_PT = 72 / 96;
 
@@ -45,7 +46,7 @@ async function imageToPng(img: HTMLImageElement): Promise<ArrayBuffer | null> {
     c.width = w;
     c.height = h;
     c.getContext('2d')!.drawImage(img, 0, 0);
-    const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/png'));
+    const blob = await canvasBlob(c, 'image/png');
     return blob ? await blob.arrayBuffer() : null;
   } catch {
     return null; // cross-origin or broken image

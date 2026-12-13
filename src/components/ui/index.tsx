@@ -4,7 +4,8 @@
  * only for the primary action and selection.
  */
 
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { endJob, isPaused, onPauseChange, reportJob, setPaused } from '../../services/jobNotice';
 import { AlertTriangle, CheckCircle2, Info, Loader2, X, XCircle } from 'lucide-react';
 import { cn } from './cn';
 
@@ -295,8 +296,21 @@ export function Spinner({ className }: { className?: string }) {
 
 export function ProgressLine({ progress, stage, indeterminate }: { progress: number; stage?: string; indeterminate?: boolean }) {
   const pct = Math.max(0, Math.min(100, Math.round(progress)));
+  // Android: the same progress in a notification while the app is in the background.
+  useEffect(() => reportJob(stage, indeterminate ? undefined : progress), [stage, progress, indeterminate]);
+  useEffect(() => endJob, []);
+  const [paused, setPausedView] = useState(isPaused);
+  useEffect(() => onPauseChange(() => setPausedView(isPaused())), []);
   return (
     <div className="space-y-1.5">
+      {paused && (
+        <p className="text-xs text-muted">
+          Paused from the notification.{' '}
+          <button type="button" className="underline underline-offset-2 text-ink" onClick={() => setPaused(false)}>
+            Resume
+          </button>
+        </p>
+      )}
       <div className="flex items-center justify-between gap-3 text-xs">
         <span className="truncate text-ink">{stage || 'Working…'}</span>
         {!indeterminate && <span className="font-mono text-2xs text-muted tabular-nums">{pct}%</span>}

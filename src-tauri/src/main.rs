@@ -3,6 +3,8 @@
 
 mod native;
 mod heic;
+#[path = "../../mobile/src-tauri/src/cad.rs"]
+mod cad;
 mod share;
 mod watchdog;
 mod output;
@@ -50,18 +52,10 @@ fn log_set(_on: bool) -> bool {
     false
 }
 
-fn main() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.unminimize();
-                let _ = w.set_focus();
-            }
-        }))
-        .plugin(tauri_plugin_opener::init())
-        .manage(share::Share::default())
-        .manage(output::Outputs::default())
-        .invoke_handler(tauri::generate_handler![
+// The command list; builds with PDF to CAD add its commands.
+macro_rules! handlers {
+    ($($extra:path),*) => {
+        tauri::generate_handler![
             show_in_folder,
             noop,
             log_info,
@@ -94,8 +88,24 @@ fn main() {
             share::share_start,
             share::share_stop,
             share::share_set_minutes,
-            heic::heic_to_jpeg
-        ])
+            heic::heic_to_jpeg,
+            $($extra),*
+        ]
+    };
+}
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_opener::init())
+        .manage(share::Share::default())
+        .manage(output::Outputs::default())
+        .invoke_handler(handlers!(cad::cad_convert, cad::cad_preview, cad::cad_render, cad::cad_delete, cad::cad_cancel, cad::cad_save, cad::cad_open))
         .setup(|app| {
             output::clean_work_dir();
             let wd = watchdog::Watchdog::start(app.handle().clone());

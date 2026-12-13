@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { Dropzone } from '../../components/common/Dropzone';
 import { ToolLayout } from '../../components/layout/ToolLayout';
-import { StructurePreview } from '../../components/convert/StructurePreview';
+import { PageThumb } from '../../components/common/PageThumb';
+import { usePageThumbnails } from '../../hooks/usePageThumbnails';
 import { Notice, ProgressLine, Toggle } from '../../components/ui';
 import { useToolRunner } from '../../hooks/useToolRunner';
+import { setJobCancel } from '../../services/jobNotice';
 import { useLayoutAnalysis } from '../../hooks/useLayoutAnalysis';
 import { getTool } from '../../constants/tools';
 import type { PDFFile } from '../../types/pdf';
@@ -20,21 +22,32 @@ export const PdfToWordView: React.FC<PdfToWordViewProps> = ({ initialFiles = [],
   const [pageBreaks, setPageBreaks] = useState(true);
   const file = files[0];
   const analysis = useLayoutAnalysis(file?.data);
+  const { pages: thumbs, thumbRef } = usePageThumbnails(file?.data, 150);
   const runner = useToolRunner<OfficeConversionResult>(() => new Worker(new URL('./pdfToWord.worker.ts', import.meta.url), { type: 'module' }));
   const [capturing, setCapturing] = useState<string | null>(null);
+  const [read, setRead] = useState(0);
   const [captureError, setCaptureError] = useState<string | null>(null);
 
   const execute = async () => {
     if (!analysis.pages) return;
     setCaptureError(null);
     let model;
+    // Reading the pages runs here, not in the worker: Cancel (from the notification) stops it at the next page.
+    let stopped = false;
+    setJobCancel(() => (stopped = true));
     try {
       setCapturing('Reading the pages…');
-      model = await readDocument(file.data, setCapturing);
+      setRead(0);
+      model = await readDocument(file.data, (stage, done) => {
+        if (stopped) throw new Error('Stopped.');
+        setCapturing(stage);
+        setRead(done * 100);
+      });
     } catch (err) {
-      setCaptureError(err instanceof Error ? err.message : String(err));
+      if (!stopped) setCaptureError(err instanceof Error ? err.message : String(err));
       return;
     } finally {
+      setJobCancel(null);
       setCapturing(null);
     }
     const payload: PdfToWordPayload = { model, fileName: file.name, pageBreaks };
@@ -51,6 +64,7 @@ export const PdfToWordView: React.FC<PdfToWordViewProps> = ({ initialFiles = [],
       {...runner.layout}
       isProcessing={runner.layout.isProcessing || !!capturing}
       stage={capturing ?? runner.layout.stage}
+      progress={capturing ? read : runner.layout.progress}
       error={captureError ?? runner.layout.error}
       actionButtonLabel="Convert to Word"
       onExecuteAction={() => void execute()}
@@ -71,8 +85,12 @@ export const PdfToWordView: React.FC<PdfToWordViewProps> = ({ initialFiles = [],
       )}
       {analysis.pages && analysis.hasText && (
         <>
-          <p className="text-xs text-muted">Text preview. The Word file also keeps the fonts, colours, spacing, columns, tables and pictures of the PDF.</p>
-          <StructurePreview pages={analysis.pages} />
+          <p className="text-xs text-muted">The Word file keeps these pages’ text editable, with their fonts, colours, tables, columns and pictures.</p>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-3">
+            {thumbs.map((t, i) => (
+              <PageThumb key={i} src={t.url} aspect={t.width / t.height} label={i + 1} viewRef={thumbRef(i)} width={150} />
+            ))}
+          </div>
         </>
       )}
     </ToolLayout>

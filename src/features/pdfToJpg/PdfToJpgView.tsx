@@ -14,6 +14,7 @@ import { formatPageSet, parsePageRanges, rangesToPages } from '../../services/pa
 import { getTool } from '../../constants/tools';
 import type { PDFFile } from '../../types/pdf';
 import type { BuildJpgZipPayload, ProcessedPdfResult } from '../../types/worker';
+import { canvasBlob } from '../../services/canvasBlob';
 
 interface PdfToJpgViewProps {
   initialFiles?: PDFFile[];
@@ -82,8 +83,8 @@ export const PdfToJpgView: React.FC<PdfToJpgViewProps> = ({ initialFiles = [], o
           ctx.fillStyle = '#fff';
           ctx.fillRect(0, 0, canvas.width, canvas.height);
         }
-        await page.render({ canvasContext: ctx, viewport: vp, canvas, background: format === 'png' ? 'rgba(0,0,0,0)' : undefined }).promise;
-        const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, format === 'png' ? 'image/png' : 'image/jpeg', quality));
+        await page.render({ intent: 'print', canvasContext: ctx, viewport: vp, canvas, background: format === 'png' ? 'rgba(0,0,0,0)' : undefined }).promise;
+        const blob = await canvasBlob(canvas, format === 'png' ? 'image/png' : 'image/jpeg', quality);
         canvas.width = 0;
         page.cleanup();
         // Blobs, not bytes: the browser pages them out to disk, so 1,000 pages don't pile up in memory.

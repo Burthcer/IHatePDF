@@ -5,7 +5,9 @@
  */
 import { OPS, Util } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
+import type { FontFact } from './fontFacts';
 import type { TextItem } from 'pdfjs-dist/types/src/display/api';
+import { canvasBlob } from '../../services/canvasBlob';
 
 export interface Box {
   x0: number;
@@ -51,7 +53,7 @@ const TEXT_OPS = new Set([OPS.showText, OPS.showSpacedText, OPS.nextLineShowText
 const IMAGE_OPS = new Set([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject, OPS.paintImageXObjectRepeat]);
 const FILL_OPS = new Set([OPS.fill, OPS.eoFill, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
 const STROKE_OPS = new Set([OPS.stroke, OPS.closeStroke, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
-const SAMPLE_SCALE = 1.5;
+const SAMPLE_SCALE = 1;
 
 const hex = (v: unknown, fallback: string) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.slice(1).toUpperCase() : fallback);
 
@@ -83,7 +85,7 @@ export function wordFamily(pdfName: string, mono: boolean, serif: boolean): stri
   return bare.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').trim();
 }
 
-function fontOf(page: PDFPageProxy, id: string, fallback: string) {
+function fontOf(page: PDFPageProxy, id: string, fallback: string, facts?: Map<string, FontFact>) {
   let name = '';
   let bold = false;
   let italic = false;
@@ -97,12 +99,18 @@ function fontOf(page: PDFPageProxy, id: string, fallback: string) {
   } catch {
     // font not resolved: fall back to the generic family
   }
+  // The font program's own name beats a renamed one (CIDFont+F3).
+  const fact = facts?.get(name) ?? facts?.get(name.replace(/^[A-Z]{6}\+/, ''));
   const lower = name.toLowerCase();
   if (/bold|black|heavy|semibold|demi/.test(lower)) bold = true;
   if (/italic|oblique/.test(lower)) italic = true;
-  const mono = /mono|courier|consol|typewriter|cmtt|sftt/.test(lower) || fallback === 'monospace';
+  if (fact) {
+    bold ||= fact.bold;
+    italic ||= fact.italic;
+  }
+  const mono = fact?.mono || /mono|courier|consol|typewriter|cmtt|sftt/.test(lower) || fallback === 'monospace';
   const serif = !mono && ((/times|serif|roman|georgia|garamond|cambria|minion|book|^cm/.test(lower) && !/sans/.test(lower)) || fallback === 'serif');
-  return { family: wordFamily(name, mono, serif), bold, italic, mono };
+  return { family: fact ? wordFamily(fact.family.replace(/\s/g, ''), mono, serif) : wordFamily(name, mono, serif), bold, italic, mono };
 }
 
 type Matrix = number[];
@@ -228,7 +236,7 @@ async function render(page: PDFPageProxy, scale: number, hide: Set<number> | nul
   const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: !!hide })!;
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  await page.render({ canvasContext: ctx, viewport, canvas, ...(hide && { operationsFilter: (i: number) => !hide.has(i) }) }).promise;
+  await page.render({ intent: 'print', canvasContext: ctx, viewport, canvas, ...(hide && { operationsFilter: (i: number) => !hide.has(i) }) }).promise;
   return canvas;
 }
 
@@ -291,7 +299,7 @@ function words(run: Run, ctx: CanvasRenderingContext2D | null): Run[] {
   return parts.map((text, i) => ({ ...run, text, x0: x, x1: (x += widths[i] * unit) }));
 }
 
-export async function readScene(doc: PDFDocumentProxy, number: number): Promise<Scene> {
+export async function readScene(doc: PDFDocumentProxy, number: number, facts?: Map<string, FontFact>): Promise<Scene> {
   const page = await doc.getPage(number);
   try {
     const vp = page.getViewport({ scale: 1 });
@@ -320,7 +328,7 @@ export async function readScene(doc: PDFDocumentProxy, number: number): Promise<
         graphics.shapes.push(boxOf([[e, f], [e + along[0], f + along[1]], [e + up[0] * size, f + up[1] * size], [e + along[0] + up[0] * size, f + along[1] + up[1] * size]]));
         continue;
       }
-      const font = fontOf(page, item.fontName, (content.styles[item.fontName]?.fontFamily ?? '').toLowerCase());
+      const font = fontOf(page, item.fontName, (content.styles[item.fontName]?.fontFamily ?? '').toLowerCase(), facts);
       runs.push(...words({ text: item.str.replace(/\u0000/g, ''), x0: e, x1: e + w, y0: f - size * 0.8, y1: f + size * 0.2, base: f, size, font: font.family, bold: font.bold, italic: font.italic, mono: font.mono, color: '000000' }, measure));
     }
 
@@ -339,13 +347,14 @@ export async function readScene(doc: PDFDocumentProxy, number: number): Promise<
     const area = (b: Box) => Math.max(0, b.x1 - b.x0) * Math.max(0, b.y1 - b.y0);
     const painted = [...graphics.images, ...graphics.shapes, ...graphics.rects].some((b) => area(b) > width * height * 0.85);
 
-    if (runs.length && canDraw) {
-      const scale = Math.min(SAMPLE_SCALE, Math.sqrt(4_000_000 / (width * height)));
+    if (runs.length && canDraw && graphics.inks.length > 1) {
+      const scale = Math.min(SAMPLE_SCALE, Math.sqrt(2_000_000 / (width * height)));
       const full = await render(page, scale, null);
       const bare = await render(page, scale, textOpIndexes(ops.fnArray));
       colourRuns(runs, graphics.inks, full.getContext('2d')!, bare.getContext('2d')!, scale);
       full.width = bare.width = 0;
     }
+    if (graphics.inks.length === 1) for (const r of runs) r.color = graphics.inks[0];
     return { number, width, height, runs, rects: graphics.rects, images: graphics.images, shapes: graphics.shapes, painted };
   } finally {
     page.cleanup();
@@ -361,24 +370,28 @@ export interface Cut {
 /** Renders the areas asked for, sharp enough for print (150 dpi). */
 export async function cutPictures(doc: PDFDocumentProxy, number: number, cuts: Cut[], maxPixels: number): Promise<Array<Blob | null>> {
   const page = await doc.getPage(number);
-  const made: Array<HTMLCanvasElement | null> = [null, null];
   try {
-    const base = page.getViewport({ scale: 1 });
-    const scale = Math.min(150 / 72, Math.sqrt(maxPixels / (base.width * base.height)));
     const out: Array<Blob | null> = [];
+    let hide: Set<number> | null = null;
     for (const cut of cuts) {
-      const k = cut.text ? 0 : 1;
-      made[k] ??= await render(page, scale, cut.text ? null : textOpIndexes((await page.getOperatorList()).fnArray));
+      const w = cut.box.x1 - cut.box.x0;
+      const h = cut.box.y1 - cut.box.y0;
+      const scale = Math.min(150 / 72, Math.sqrt(maxPixels / Math.max(1, w * h)));
+      // Only the picture's own area is drawn (a whole page at 150 dpi is many times the work on a phone).
+      const viewport = page.getViewport({ scale, offsetX: -cut.box.x0 * scale, offsetY: -cut.box.y0 * scale });
       const c = document.createElement('canvas');
-      c.width = Math.max(1, Math.round((cut.box.x1 - cut.box.x0) * scale));
-      c.height = Math.max(1, Math.round((cut.box.y1 - cut.box.y0) * scale));
-      c.getContext('2d')!.drawImage(made[k]!, cut.box.x0 * scale, cut.box.y0 * scale, c.width, c.height, 0, 0, c.width, c.height);
-      out.push(await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.92)));
+      c.width = Math.max(1, Math.round(w * scale));
+      c.height = Math.max(1, Math.round(h * scale));
+      const ctx = c.getContext('2d', { alpha: false })!;
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, c.width, c.height);
+      if (!cut.text) hide ??= textOpIndexes((await page.getOperatorList()).fnArray);
+      await page.render({ intent: 'print', canvasContext: ctx, viewport, canvas: c, ...(cut.text ? {} : { operationsFilter: (i: number) => !hide!.has(i) }) }).promise;
+      out.push(await canvasBlob(c, 'image/jpeg', 0.92));
       c.width = 0;
     }
     return out;
   } finally {
-    made.forEach((c) => c && (c.width = 0));
     page.cleanup();
   }
 }
