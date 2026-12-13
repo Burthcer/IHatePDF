@@ -3,7 +3,6 @@
 
 mod native;
 mod heic;
-#[path = "../../mobile/src-tauri/src/cad.rs"]
 mod cad;
 mod share;
 mod watchdog;
