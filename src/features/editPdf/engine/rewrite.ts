@@ -11,7 +11,7 @@
  *    moved/resized (wrapped in a compensating `cm`).
  *  - Form XObjects that need changes are cloned per use, so a header shared
  *    by every page isn't edited everywhere by accident.
- *  - New text boxes, images, shapes, highlights are drawn on top.
+ *  - New text boxes, images, shapes, highlights are drawn on top (cover-up patches under the new text).
  */
 
 import { PDFDict, PDFName, PDFRawStream, PDFStream, type PDFContext, type PDFDocument, type PDFFont, type PDFPage, type PDFRef } from 'pdf-lib';
@@ -640,7 +640,9 @@ export async function applyPageEdits(doc: PDFDocument, page: PDFPage, edits: Pag
     } else {
       ops += `${formatNumber(x)} ${formatNumber(y)} ${formatNumber(w)} ${formatNumber(h)} re ${paint}`;
     }
-    draw += ops + ' Q\n';
+    // A cover-up patch (eraser, or under an edited scan line) goes under the new text, not over it.
+    const cover = s.kind === 'rect' && !s.stroke && !!s.fill && s.opacity >= 1;
+    draw = cover ? ops + ' Q\n' + draw : draw + ops + ' Q\n';
   }
 
   for (const im of edits.addedImages) {

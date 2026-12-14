@@ -45,7 +45,22 @@ export function isScanned(scene: Scene): boolean {
 
 /** Reads the words on a scanned page into `scene.runs` and drops the scan. Returns the number of lines found. */
 export async function ocrScene(doc: PDFDocumentProxy, scene: Scene): Promise<number> {
-  const page = await doc.getPage(scene.number);
+  const runs = await ocrLines(doc, scene.number, scene.width, scene.height);
+  if (runs.length) {
+    scene.runs = runs;
+    const area = scene.width * scene.height;
+    scene.images = scene.images.filter((b) => (b.x1 - b.x0) * (b.y1 - b.y0) < area * 0.5);
+    scene.painted = false; // laid out as a normal text page, not as a picture with words on it
+  }
+  return runs.length;
+}
+
+/** The text lines Tesseract reads on a page (1-based number), in points from the top left. Also used by Edit PDF. */
+export type OcrRun = Run & { /** This line's own size (not the paragraph's) */ lineSize: number; /** Share of dark pixels in the line's box */ ink: number };
+
+export async function ocrLines(doc: PDFDocumentProxy, pageNumber: number, width: number, height: number): Promise<OcrRun[]> {
+  const scene = { width, height };
+  const page = await doc.getPage(pageNumber);
   const canvas = document.createElement('canvas');
   try {
     const scale = Math.min(300 / 72, Math.sqrt(maxCanvasPixels() / Math.max(1, scene.width * scene.height)));
@@ -57,7 +72,26 @@ export async function ocrScene(doc: PDFDocumentProxy, scene: Scene): Promise<num
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     await page.render({ intent: 'print', canvasContext: ctx, viewport, canvas }).promise;
     const { data } = await (await tesseract()).recognize(canvas, {}, { blocks: true, text: false });
-    const runs: Run[] = [];
+    const runs: OcrRun[] = [];
+    const px = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    // Stroke thickness: the average width of a dark run across the middle of the letters, per height of the line.
+    // Bold type has thicker strokes for its size.
+    const ink = (b: { x0: number; y0: number; x1: number; y1: number }, base: number) => {
+      let dark = 0;
+      let runs = 0;
+      const h = (base > b.y0 && base <= b.y1 ? base : b.y1 - (b.y1 - b.y0) * 0.2) - b.y0; // top of the letters to the baseline
+      for (let y = Math.max(0, Math.round(b.y0 + h * 0.3)); y < Math.min(canvas.height, b.y0 + h * 0.7); y++) {
+        let was = false;
+        for (let x = Math.max(0, b.x0); x < Math.min(canvas.width, b.x1); x++) {
+          const i = (y * canvas.width + x) * 4;
+          const d = px[i] + px[i + 1] + px[i + 2] < 384;
+          if (d) dark++;
+          if (d && !was) runs++;
+          was = d;
+        }
+      }
+      return runs && h ? dark / runs / h : 0;
+    };
     for (const block of data.blocks ?? [])
       for (const para of block.paragraphs) {
         const lines = para.lines
@@ -75,7 +109,7 @@ export async function ocrScene(doc: PDFDocumentProxy, scene: Scene): Promise<num
         const pitches = bases.slice(1).map((b, i) => b - bases[i]).filter((d) => d > 0).sort((x, y) => x - y);
         const median = [...sizes].sort((x, y) => x - y)[sizes.length >> 1];
         const size = Math.max(6, Math.round(Math.min(median, pitches.length ? pitches[pitches.length >> 1] / (lines.some((l) => /[\u0900-\u097F]/.test(l.text)) ? 1.6 : 1.17) : median) * 2) / 2);
-        for (const { line, text } of lines) {
+        for (const [li, { line, text }] of lines.entries()) {
           const [x0, y0, x1, y1] = [line.bbox.x0 / scale, line.bbox.y0 / scale, line.bbox.x1 / scale, line.bbox.y1 / scale];
           runs.push({
             text,
@@ -90,16 +124,12 @@ export async function ocrScene(doc: PDFDocumentProxy, scene: Scene): Promise<num
             italic: false,
             mono: false,
             color: '000000',
+            lineSize: Math.max(6, Math.round(sizes[li] * 2) / 2),
+            ink: ink(line.bbox, line.baseline ? Math.max(line.baseline.y0, line.baseline.y1) : 0),
           });
         }
       }
-    if (runs.length) {
-      scene.runs = runs;
-      const area = scene.width * scene.height;
-      scene.images = scene.images.filter((b) => (b.x1 - b.x0) * (b.y1 - b.y0) < area * 0.5);
-      scene.painted = false; // laid out as a normal text page, not as a picture with words on it
-    }
-    return runs.length;
+    return runs;
   } finally {
     canvas.width = 0;
     page.cleanup();

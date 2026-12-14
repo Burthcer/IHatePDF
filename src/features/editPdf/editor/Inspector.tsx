@@ -135,7 +135,7 @@ export const Inspector: React.FC<InspectorProps> = ({ pageIndex, analysis, edits
         <Section title="Paragraph" action={deleteButton}>
           {!block.editable && <Notice tone="warn">{block.reason}</Notice>}
           {block.editable && (
-            <Field label="Text" hint="Or double-click it on the page. Blank lines separate paragraphs.">
+            <Field label="Text" hint="Or double-click it on the page (one tap on a phone). Blank lines separate paragraphs.">
               <textarea
                 className="input min-h-[96px] text-xs"
                 value={edit?.text ?? block.text}

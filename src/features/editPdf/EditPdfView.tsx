@@ -40,7 +40,8 @@ import { usePageThumbnails } from '../../hooks/usePageThumbnails';
 import type { PDFFile } from '../../types/pdf';
 import type { ProcessedPdfResult } from '../../types/worker';
 import type { EditorPageAnalysis, EditorPageInfo } from './editPdf.worker';
-import { PageCanvas } from './editor/PageCanvas';
+import { PageCanvas, type ScanLine } from './editor/PageCanvas';
+import { ocrLines } from '../pdfToWord/ocr';
 import { Inspector } from './editor/Inspector';
 import { selectionRect } from './editor/geometry';
 import {
@@ -88,6 +89,10 @@ function releaseCanvas(c: HTMLCanvasElement | null) {
     c.height = 0;
   }
 }
+
+// Stroke thickness (ocr.ts `ink`) above which a scanned line reads as bold. Measured on Dev's lab-journal scans:
+// bold 0.175-0.23, regular up to 0.158 (one bold heading measured 0.147 and stays regular).
+const BOLD_STROKE = 0.165;
 
 async function renderPageCanvas(doc: PDFDocumentProxy, pageNumber: number, scale: number): Promise<HTMLCanvasElement> {
   const page = await doc.getPage(pageNumber);
@@ -137,6 +142,10 @@ export const EditPdfView: React.FC<EditPdfViewProps> = ({ initialFiles = [], onB
   const [selection, setSelection] = useState<Selection>(null);
   const [editing, setEditing] = useState<Selection>(null);
   const [showBoxes, setShowBoxes] = useState(false);
+  // Scanned pages: lines read by OCR, per page ('reading' while Tesseract works, a message if it failed).
+  const [scans, setScans] = useState<Record<number, ScanLine[] | 'reading' | string>>({});
+  // Phones zoom in while text is typed (it is tiny at "fit"), then go back.
+  const zoomBeforeEdit = useRef<'fit' | number | null>(null);
   // Sidebar thumbnails: drawn as they scroll into view.
   const { pages: thumbPages, thumbRef } = usePageThumbnails(file?.data, 112);
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
@@ -182,6 +191,7 @@ export const EditPdfView: React.FC<EditPdfViewProps> = ({ initialFiles = [], onB
     setSelection(null);
     setEditing(null);
     setPageIndex(0);
+    setScans({});
 
     (async () => {
       try {
@@ -343,6 +353,10 @@ export const EditPdfView: React.FC<EditPdfViewProps> = ({ initialFiles = [], onB
     (text: string | null, heightPt?: number) => {
       const target = editing;
       setEditing(null);
+      if (zoomBeforeEdit.current !== null) {
+        setZoomMode(zoomBeforeEdit.current);
+        zoomBeforeEdit.current = null;
+      }
       if (!target || text === null) {
         // Cancelled: drop a brand-new empty text box.
         if (target?.kind === 'text') commit((d) => ({ ...d, texts: d.texts.filter((t) => t.id !== target.id || t.text.trim() !== '') }));
@@ -355,7 +369,22 @@ export const EditPdfView: React.FC<EditPdfViewProps> = ({ initialFiles = [], onB
           const prev = d.blocks[target.id];
           const current = prev?.text ?? block.text;
           if (text === current) return d;
-          return { ...d, blocks: { ...d.blocks, [target.id]: { ...(prev ?? { id: target.id, pageIndex }), text, uiHeight: heightPt } } };
+          const next = { ...(prev ?? { id: target.id, pageIndex }), text, uiHeight: heightPt };
+          // A one-line block (a heading, a label) that got longer stays on one line until the page margins.
+          if (block.lines.length === 1 && prev?.width === undefined && text.length > current.length && pageSize && !text.includes('\n')) {
+            const fw = block.frame.x1 - block.frame.x0;
+            const margin = 36;
+            const align = prev?.style?.align ?? block.style.align;
+            const cx = (block.frame.x0 + block.frame.x1) / 2;
+            const w =
+              align === 'center' ? 2 * Math.min(cx - margin, pageSize.width - margin - cx) : align === 'right' ? block.frame.x1 - margin : pageSize.width - margin - block.frame.x0;
+            if (w > fw) {
+              next.width = w;
+              if (align === 'center') next.dx = (next.dx ?? 0) - (w - fw) / 2;
+              else if (align === 'right') next.dx = (next.dx ?? 0) - (w - fw);
+            }
+          }
+          return { ...d, blocks: { ...d.blocks, [target.id]: next } };
         });
       } else if (target.kind === 'text') {
         commit((d) =>
@@ -366,7 +395,7 @@ export const EditPdfView: React.FC<EditPdfViewProps> = ({ initialFiles = [], onB
         if (text.trim() === '') setSelection(null);
       }
     },
-    [editing, analyses, pageIndex, commit]
+    [editing, analyses, pageIndex, commit, pageSize]
   );
 
   const deleteSelection = useCallback(() => {
@@ -413,6 +442,74 @@ export const EditPdfView: React.FC<EditPdfViewProps> = ({ initialFiles = [], onB
       }, `nudge:${sel.kind}:${sel.id}`);
     },
     [selection, analysis, edits, pageIndex, commit]
+  );
+
+  // Opens text for typing. On a phone it is zoomed so the letters are at least 16 px while typing.
+  const startEdit = useCallback(
+    (sel: Selection, fontSize?: number) => {
+      if (!sel) return;
+      setSelection(sel);
+      setEditing(sel);
+      const size =
+        fontSize ??
+        (sel.kind === 'block'
+          ? (edits.blocks[sel.id]?.style?.fontSize ?? analyses[pageIndex]?.blocks.find((b) => b.id === sel.id)?.style.fontSize)
+          : edits.texts.find((t) => t.id === sel.id)?.style.fontSize);
+      if (size && matchMedia('(pointer: coarse)').matches && size * zoom < 16) {
+        if (zoomBeforeEdit.current === null) zoomBeforeEdit.current = zoomMode;
+        setZoomMode(Math.min(4, 16 / size));
+      }
+    },
+    [edits, analyses, pageIndex, zoom, zoomMode]
+  );
+
+  // A scanned page: no text, mostly one big picture (or a few strips of one).
+  const scanned =
+    !!analysis &&
+    !analysis.blocks.length &&
+    !!pageSize &&
+    analysis.images.reduce((a, i) => a + i.box.width * i.box.height, 0) >= pageSize.width * pageSize.height * 0.5;
+
+  const readScan = useCallback(async () => {
+    const doc = originalDocRef.current;
+    if (!doc || !pageSize) return;
+    const i = pageIndex;
+    setScans((s) => ({ ...s, [i]: 'reading' }));
+    try {
+      const runs = await ocrLines(doc, i + 1, pageSize.width, pageSize.height);
+      setScans((s) => ({ ...s, [i]: runs.length ? runs.map(({ text, x0, y0, x1, y1, lineSize, ink }) => ({ text, x0, y0, x1, y1, size: lineSize, ink })) : 'No text was found on this page.' }));
+    } catch (err) {
+      setScans((s) => ({ ...s, [i]: `Couldn’t read this page: ${err instanceof Error ? err.message : String(err)}` }));
+    }
+  }, [pageIndex, pageSize]);
+
+  // A tapped scan line: the picture under it is covered (in its own colour) and the words become a text box.
+  const editScanLine = useCallback(
+    (l: ScanLine) => {
+      const id = newId('txt');
+      const pad = l.size * 0.15;
+      // Scans are never pure white: the patch takes the average paper colour around the line.
+      const around = [l.x0 - pad - 1, (l.x0 + l.x1) / 2, l.x1 + pad + 1].flatMap((x) => [sampleColor(x, l.y0 - pad - 1), sampleColor(x, l.y1 + pad + 1)]);
+      const avg = [1, 3, 5].map((k) => Math.round(around.reduce((a, c) => a + parseInt(c.slice(k, k + 2), 16), 0) / around.length));
+      const fill = '#' + avg.map((v) => v.toString(16).padStart(2, '0')).join('');
+      commit((d) => ({
+        ...d,
+        shapes: [
+          ...d.shapes,
+          { id: newId('shp'), pageIndex, kind: 'rect' as const, x: l.x0 - pad, y: l.y0 - pad, width: l.x1 - l.x0 + 2 * pad, height: l.y1 - l.y0 + 2 * pad, fill, stroke: null, strokeWidth: 0, opacity: 1 },
+        ],
+        texts: [
+          ...d.texts,
+          { id, pageIndex, x: l.x0, y: l.y0 - l.size * 0.1, width: l.x1 - l.x0 + l.size, text: l.text, style: { ...DEFAULT_TEXT_STYLE, fontSize: l.size, family: 'serif', fontChoice: 'serif', bold: l.ink >= BOLD_STROKE } },
+        ],
+      }));
+      setScans((s) => {
+        const lines = s[pageIndex];
+        return Array.isArray(lines) ? { ...s, [pageIndex]: lines.filter((x) => x !== l) } : s;
+      });
+      startEdit({ kind: 'text', id }, l.size);
+    },
+    [commit, pageIndex, sampleColor, startEdit]
   );
 
   const goToPage = useCallback(
@@ -665,6 +762,20 @@ export const EditPdfView: React.FC<EditPdfViewProps> = ({ initialFiles = [], onB
             </div>
           ) : (
             <div className="min-w-fit flex flex-col items-center px-8 py-8">
+              {scanned && scans[pageIndex] !== undefined && !Array.isArray(scans[pageIndex]) && scans[pageIndex] !== 'reading' && (
+                <p className="mb-3 text-xs text-muted">{scans[pageIndex] as string}</p>
+              )}
+              {scanned && !Array.isArray(scans[pageIndex]) && (
+                <div className="mb-3 flex flex-wrap items-center gap-3 rounded border border-line bg-panel px-3 py-2 text-xs max-w-md">
+                  <span className="flex-1 min-w-0">This page is a scanned picture, so its words aren’t text yet.</span>
+                  <Button size="sm" variant="primary" loading={scans[pageIndex] === 'reading'} onClick={readScan}>
+                    {scans[pageIndex] === 'reading' ? 'Reading the page…' : 'Make text editable'}
+                  </Button>
+                </div>
+              )}
+              {Array.isArray(scans[pageIndex]) && (scans[pageIndex] as ScanLine[]).length > 0 && (
+                <p className="mb-3 text-xs text-muted">Tap a dashed line to edit it.</p>
+              )}
               <PageCanvas
                 pageIndex={pageIndex}
                 size={pageSize}
@@ -680,10 +791,9 @@ export const EditPdfView: React.FC<EditPdfViewProps> = ({ initialFiles = [], onB
                 lastTextStyle={lastTextStyle}
                 sampleColor={sampleColor}
                 onSelect={setSelection}
-                onStartEdit={(sel) => {
-                  setSelection(sel);
-                  setEditing(sel);
-                }}
+                onStartEdit={startEdit}
+                scanLines={Array.isArray(scans[pageIndex]) ? (scans[pageIndex] as ScanLine[]) : undefined}
+                onScanLine={editScanLine}
                 onFinishEdit={finishEdit}
                 onCommit={commit}
                 onRequestImage={(at) => {

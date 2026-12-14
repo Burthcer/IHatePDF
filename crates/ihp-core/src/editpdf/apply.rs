@@ -694,8 +694,14 @@ fn apply_page(doc: &mut Document, page_id: ObjectId, page_index: usize, e: &Valu
             }
             _ => ops.push_str(&format!("{} {} {} {} re {}", fnum(x), fnum(y), fnum(w), fnum(h), paint)),
         }
-        draw.push_str(&ops);
-        draw.push_str(" Q\n");
+        // A cover-up patch (eraser, or under an edited scan line) goes under the new text, not over it.
+        let cover = kind == "rect" && stroke_in.is_none() && fill_in.is_some() && raw_opacity >= 1.0;
+        if cover {
+            draw.insert_str(0, &format!("{ops} Q\n"));
+        } else {
+            draw.push_str(&ops);
+            draw.push_str(" Q\n");
+        }
     }
 
     for im in arr(e, "addedImages") {

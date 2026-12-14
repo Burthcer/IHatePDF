@@ -153,6 +153,7 @@ export const Home: React.FC<HomeProps> = ({ onOpenTool: openTool }) => {
   const { ingest, rejected, clearRejected, dialogs } = useFileIngestion();
 
   const filtered = useMemo(() => TOOLS.filter((t) => matches(t, query)), [query]);
+  const cadMatch = inApp && matches({ title: 'PDF to CAD (DWG)', description: 'Drawing PDFs into AutoCAD files.', keywords: 'dwg dxf autocad drawing cad' } as ToolMetadata, query);
 
   // Drop PDFs anywhere on the page.
   useEffect(() => {
@@ -272,7 +273,7 @@ export const Home: React.FC<HomeProps> = ({ onOpenTool: openTool }) => {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter' && firstMatch) onOpenTool(firstMatch.id);
+                    if (e.key === 'Enter') { if (firstMatch) onOpenTool(firstMatch.id); else if (cadMatch) window.location.hash = '#/cad'; }
                     if (e.key === 'Escape') setQuery('');
                   }}
                   placeholder="Find a tool…"
@@ -296,7 +297,7 @@ export const Home: React.FC<HomeProps> = ({ onOpenTool: openTool }) => {
               )}
             </div>
 
-            {filtered.length === 0 ? (
+            {filtered.length === 0 && !cadMatch ? (
               <p className="text-sm text-muted py-10">Nothing matches “{query}”.</p>
             ) : (
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-12 gap-y-10">
@@ -319,13 +320,18 @@ export const Home: React.FC<HomeProps> = ({ onOpenTool: openTool }) => {
                 })}
               </div>
             )}
+            {cadMatch && (
+              <div className="mt-10">
+                <h2 className="label-mono pb-2 mb-3 border-b border-line">Drawings</h2>
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-12">
+                  <ComboRow title="PDF to CAD (DWG)" body="Drawing PDFs into AutoCAD files." icon={DraftingCompass} onClick={() => (window.location.hash = '#/cad')} />
+                </div>
+              </div>
+            )}
             {!query && (
               <div className="mt-10">
                 <h2 className="label-mono pb-2 mb-3 border-b border-line">Combos · Beta</h2>
                 <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-12">
-                  {inApp && (
-                    <ComboRow title="PDF to CAD (DWG)" body="Drawing PDFs into AutoCAD files." icon={DraftingCompass} onClick={() => (window.location.hash = '#/cad')} />
-                  )}
                   {COMBOS.map((c) => (
                     <ComboRow key={c.id} title={c.title} body={c.body} icon={c.icon} onClick={() => (window.location.hash = `#/combo/${c.id}`)} />
                   ))}
