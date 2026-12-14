@@ -91,6 +91,13 @@ Manual checks that need Dev at the laptop: the SmartScreen "More info → Run an
 
 ## Runs
 
+### 2026-12-14 · v2.4.2: 2.4.1 merged into the security branch, local release build
+
+- Merge of main 2.4.1 (scanned-page editing in Edit PDF); release renumbered 2.4.2. `tsc -b --force`, `npm test` (17 + 33 + 5 + staged inputs), `npm run build`, `cargo build --release`: OK.
+- Release app over CDP on port 9444: a picture-only PDF → Edit PDF → Make text editable → one line retyped → saved file contains the new text; no console errors or CSP messages.
+- `edit-native.mjs` 2/2 PASS. `desktop-full.mjs` heic, imagesSplit, compressAny, cad PASS. `csp-probe.mjs`: all blocked actions refused (its only violation is its own injected script).
+- Not rerun: `all-tools.mjs`, `combos.mjs`, browser build. Not tested: Share to phone with a real phone.
+
 ### 2026-12-14 · v2.4.1: 2.4.0 merged into the security branch, local release build
 
 `security-hardening` with `main` (2.4.0: PDF to CAD, OCR) merged in; `npm run build` + `cargo build --release`, exe on `--remote-debugging-port=9444`.

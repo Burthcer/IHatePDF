@@ -1,6 +1,6 @@
-# IHatePDF v2.4.1
+# IHatePDF v2.4.2
 
-The desktop app on **Tauri** with a **Rust core** (since 2.0). 2.4.1 is a security update: the app window is locked down so a harmful document can't reach the rest of your PC.
+The desktop app on **Tauri** with a **Rust core** (since 2.0). 2.4.2 is a security update: the app window is locked down so a harmful document can't reach the rest of your PC.
 
 ## Install
 
@@ -8,7 +8,7 @@ The desktop app on **Tauri** with a **Rust core** (since 2.0). 2.4.1 is a securi
 2. Run it. If Windows says *"Windows protected your PC"*, click **More info → Run anyway**. The installer isn't code-signed.
 3. It installs for your Windows account only (no administrator permission). Updating from 2.x installs over it. Coming from 1.x: uninstall 1.x first from *Settings → Apps*. Your saved files are never touched. It needs Microsoft Edge WebView2, which is part of Windows 10 and 11.
 
-## New in 2.4.1
+## New in 2.4.2
 
 - **Content Security Policy.** The app window now only runs its own scripts: no outside scripts, no inline scripts, no plugins (`object-src 'none'`). Before, it had no policy at all.
 - **No global Tauri API in the page.** The page imports only the two calls it uses (`invoke`, `listen`), and the window is only allowed to listen to app events. It can no longer close or move windows or use the other built-in Tauri commands.
@@ -16,11 +16,17 @@ The desktop app on **Tauri** with a **Rust core** (since 2.0). 2.4.1 is a securi
 - **Files:** the Rust commands only read and write the app's own work folder (paths are resolved, so `..` or links can't lead outside it). "Show in folder" only works for files in Downloads\\IHatePDF. Share to phone only lists and shares files and folders you chose in its picker.
 - **Fixed:** "Show in folder" opened Documents instead of the file when the file name had a space (for example `report (2).pdf`).
 
-Changes since 2.4.0: [v2.4.0...v2.4.1](https://github.com/Burthcer/IHatePDF/compare/v2.4.0...v2.4.1).
+Changes since 2.4.1: [v2.4.1...v2.4.2](https://github.com/Burthcer/IHatePDF/compare/v2.4.1...v2.4.2).
+
+## New in 2.4.1
+
+- **Edit PDF on scanned pages.** A page that is only a picture shows **Make text editable**: the page is read offline (Tesseract, English and Hindi), and any line you click becomes text you can retype. The old words are covered in the paper's colour and the new ones are real text, so they can be searched and copied. Bold lines stay bold.
+- **Fixed in Edit PDF:** text added over a whiteout box was hidden in the saved file; a one-line heading that got longer wrapped onto a second line. On a touchscreen, one tap opens text for typing and the page zooms in while you type.
+- **PDF to CAD** has its own **Drawings** section on the home screen, and the tool search finds it ("dwg", "autocad", "cad").
 
 ## New in 2.4.0
 
-- **New: PDF to CAD (DWG).** Turns drawing PDFs (plans, sections, schematics made by CAD programs) into AutoCAD DWG files with real lines, arcs and text, ready to open in AutoCAD, BricsCAD or LibreCAD. It's on the home screen under Combos. It uses [LibreDWG](https://www.gnu.org/software/libredwg/) (GPL v3), which ships as two separate programs next to the app; its licence is in the install folder and its source is attached to every release.
+- **New: PDF to CAD (DWG).** Turns drawing PDFs (plans, sections, schematics made by CAD programs) into AutoCAD DWG files with real lines, arcs and text, ready to open in AutoCAD, BricsCAD or LibreCAD. It's on the home screen under Drawings (since 2.4.1). It uses [LibreDWG](https://www.gnu.org/software/libredwg/) (GPL v3), which ships as two separate programs next to the app; its licence is in the install folder and its source is attached to every release.
 - **Scanned PDFs become editable text in PDF to Word.** Pages that are only a picture are read offline with [Tesseract](https://github.com/tesseract-ocr/tesseract) (English and Hindi) and come out as text you can edit, in the page's line sizes. Nothing leaves your computer. Pictures inside scanned pages are left out and bold isn't detected yet.
 - **Scan to PDF** finds the page by itself in a photo, with four looks: Original, Auto colour, Greyscale and Black & white document. Each page has draggable corners, rotate, reorder and delete.
 - PDF to Word can be stopped while it is still reading the pages.
@@ -84,7 +90,7 @@ Changes since 2.2.0: [v2.2.0...v2.2.1](https://github.com/Burthcer/IHatePDF/comp
 
 **In Rust:** Compress, Merge, Split, Organize pages, Rotate, Crop, Images to PDF (and Scan to PDF), PDF to JPG/PNG, Redact, Watermark, Page numbers, Sign, Repair (PDFium), Word, PowerPoint, Excel and HTML to PDF, PDF to PowerPoint, page previews and text reading (PDFium). Each falls back to the 1.4.0 engine for anything it can't handle, so a tool never does worse than before. Edit PDF, Forms, PDF/A, Protect, Unlock and Compare keep the 1.4.0 engines.
 
-## How 2.4.1 was tested
+## How 2.4.2 was tested
 
 - The desktop app built from this code (release build): every tool end to end (`scripts/e2e/all-tools.mjs`), 27 of 29 with the two usual harness limits (Compress's 44 MB input is over the debug port's upload limit, so Compress was run with `scripts/e2e/tauri.mjs` instead and saved its result; autoSave waits for a browser download). No Content Security Policy errors in any tool.
 - `scripts/e2e/csp-probe.mjs` (new) against the app: no global Tauri API; an injected inline script is blocked; reading `C:\\Windows\\win.ini` or a `..` path through the output commands is refused; Share refuses files that weren't picked; opening example.com and closing the window from the page are refused.

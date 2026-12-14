@@ -13,13 +13,13 @@
 ![Runs offline](https://img.shields.io/badge/runs-100%25_offline-247a48?style=flat-square)
 [![License: MIT](https://img.shields.io/badge/license-MIT-171612?style=flat-square)](LICENSE)
 
-**New in [2.4.1](https://github.com/Burthcer/IHatePDF/releases/tag/v2.4.1):** tighter security, so a harmful PDF or Word file can't reach the rest of your PC, and "Show in folder" works for file names with spaces. [2.4.0](https://github.com/Burthcer/IHatePDF/releases/tag/v2.4.0) added PDF to CAD (DWG) and editable text from scanned PDFs. Older versions: [all releases](https://github.com/Burthcer/IHatePDF/releases).
+**New in [2.4.2](https://github.com/Burthcer/IHatePDF/releases/tag/v2.4.2):** tighter security, so a harmful PDF or Word file can't reach the rest of your PC, and "Show in folder" works for file names with spaces. [2.4.1](https://github.com/Burthcer/IHatePDF/releases/tag/v2.4.1) made scanned pages editable in Edit PDF. Older versions: [all releases](https://github.com/Burthcer/IHatePDF/releases).
 
 <br>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/home-dark.png">
-  <img src="docs/screenshots/home-light.png" alt="IHatePDF home screen with all 28 tools and Combos" width="900">
+  <img src="docs/screenshots/home-light.png" alt="IHatePDF home screen with all 28 tools, Drawings and Combos" width="900">
 </picture>
 
 </div>
@@ -28,10 +28,10 @@
 
 ## Why IHatePDF
 
-- **Edit the actual text.** Double-click any paragraph and retype it, like in Word. The paragraph reflows in the document's own font, and the old characters are removed from the file, not hidden under a white box.
+- **Edit the actual text.** Double-click any paragraph (one tap on a touchscreen) and retype it, like in Word. The paragraph reflows in the document's own font, and the old characters are removed from the file, not hidden under a white box.
 - **Compress to the size you need.** Choose a preset, or type a target like `2 MB` and it finds the best quality that fits. A 10 MB scan becomes 1.7 MB for a 2 MB target.
 - **Conversions keep the layout.** PDF to Word gives real text with the page's fonts, colors, lists, tables, columns, headers and pictures, not pictures of pages. Word to PDF reads styles, numbering, headers and footers the way Word does.
-- **Drawings to AutoCAD.** PDF to CAD turns drawing PDFs into DWG files with real lines, arcs and text, ready for AutoCAD, BricsCAD or LibreCAD.
+- **Drawings to AutoCAD.** PDF to CAD (under Drawings on the home screen) turns drawing PDFs into DWG files with real lines, arcs and text, ready for AutoCAD, BricsCAD or LibreCAD.
 - **Scanned pages become text.** PDF to Word reads pages that are only a picture (English and Hindi, offline) and gives you text you can edit.
 - **Chain two tools.** A Combo runs one tool and opens its result in the next, each with its full screen: photos to a small PDF, merge then compress, or any pair you pick.
 - **Split into named parts.** Give each part its own pages and file name; every page is outlined in its part's colour, and pages in two parts or in none are pointed out.
@@ -94,7 +94,7 @@ Need nothing but a browser? The same app runs as a web page. See [Run it in a br
 
 | | Tools |
 |---|---|
-| ✏️ **Edit** | **Edit PDF** — retype text, move/resize/delete text and images, add text, images, shapes, highlights, whiteout · **Sign** — draw, type or upload · **Fill forms** · **Watermark** — text or image · **Page numbers** · **Redact** — draw boxes or search, removed for good |
+| ✏️ **Edit** | **Edit PDF** — retype text, also on scanned pages, move/resize/delete text and images, add text, images, shapes, highlights, whiteout · **Sign** — draw, type or upload · **Fill forms** · **Watermark** — text or image · **Page numbers** · **Redact** — draw boxes or search, removed for good |
 | 🗂️ **Organize** | **Merge** · **Split** — named, colour-coded parts with their own page ranges (one PDF each), every N pages, or one file per page · **Organize pages** · **Rotate** · **Crop** · **Compare** — word-level diff plus visual overlay |
 | 📤 **Convert from PDF** | **Word** — editable text that keeps fonts, colors, lists, tables, columns, headers, footers and pictures; scanned pages are read (English, Hindi) · **CAD (DWG)** — drawing PDFs to AutoCAD files · **Excel** — detected tables · **PowerPoint** — editable text boxes · **JPG/PNG** — up to 600 dpi · **Markdown** |
 | 📥 **Convert to PDF** | **Images** — one PDF, or split into several · **Word** · **Excel** · **PowerPoint** · **HTML** — real, selectable text · **Scan** — finds the page in a photo, straightens it, four looks |

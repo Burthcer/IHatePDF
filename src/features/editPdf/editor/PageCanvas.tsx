@@ -40,12 +40,17 @@ export interface PageCanvasProps {
   onCommit: (updater: (d: DocEdits) => DocEdits) => void;
   onRequestImage: (at: { x: number; y: number }) => void;
   onToolDone: () => void;
+  /** Lines read from a scanned page (OCR); tapping one turns it into editable text. */
+  scanLines?: ScanLine[];
+  onScanLine?: (line: ScanLine) => void;
 }
 
 type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 
+export type ScanLine = { text: string; x0: number; y0: number; x1: number; y1: number; size: number; ink: number };
+
 type Drag =
-  | { type: 'move'; sel: NonNullable<Selection>; startX: number; startY: number; orig: Rect; dx: number; dy: number; moved: boolean }
+  | { type: 'move'; sel: NonNullable<Selection>; startX: number; startY: number; orig: Rect; dx: number; dy: number; moved: boolean; touch: boolean }
   | { type: 'resize'; sel: NonNullable<Selection>; handle: Handle; startX: number; startY: number; orig: Rect; rect: Rect; keepAspect: boolean }
   | { type: 'draw'; tool: Tool; x0: number; y0: number; x1: number; y1: number };
 
@@ -170,6 +175,7 @@ function InlineEditor({
     if (!ta) return;
     ta.focus();
     ta.setSelectionRange(ta.value.length, ta.value.length);
+    ta.scrollIntoView({ block: 'center', inline: 'center' });
   }, []);
 
   const family = style.fontChoice === 'original' ? style.family : style.fontChoice;
@@ -237,6 +243,8 @@ export const PageCanvas: React.FC<PageCanvasProps> = (props) => {
     onCommit,
     onRequestImage,
     onToolDone,
+    scanLines,
+    onScanLine,
   } = props;
   const layerRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -307,11 +315,13 @@ export const PageCanvas: React.FC<PageCanvasProps> = (props) => {
     }
     if (tool !== 'select') return;
     e.stopPropagation();
+    // A tap's emulated mousedown would move focus to the page and close the editor it opens.
+    if (e.pointerType === 'touch') e.preventDefault();
     if (editing) return;
     onSelect(sel);
     const p = toPt(e);
     layerRef.current?.setPointerCapture(e.pointerId);
-    setDrag({ type: 'move', sel, startX: p.x, startY: p.y, orig: rect, dx: 0, dy: 0, moved: false });
+    setDrag({ type: 'move', sel, startX: p.x, startY: p.y, orig: rect, dx: 0, dy: 0, moved: false, touch: e.pointerType === 'touch' });
   };
 
   const startResize = (e: React.PointerEvent, sel: NonNullable<Selection>, handle: Handle, rect: Rect) => {
@@ -398,6 +408,8 @@ export const PageCanvas: React.FC<PageCanvasProps> = (props) => {
     setDrag(null);
     if (d.type === 'move') {
       if (d.moved) commitMove(d.sel, d.orig, d.dx, d.dy);
+      // Phones: a tap on text edits it (a double-tap is unreliable and the text is tiny); dragging still moves it.
+      else if (d.touch && (d.sel.kind === 'text' || (d.sel.kind === 'block' && analysis?.blocks.find((b) => b.id === d.sel.id)?.editable))) onStartEdit(d.sel);
     } else if (d.type === 'resize') {
       commitResize(d.sel, d.rect);
     } else {
@@ -575,6 +587,21 @@ export const PageCanvas: React.FC<PageCanvasProps> = (props) => {
         })}
 
         {analysis?.blocks.map(renderBlock)}
+
+        {tool === 'select' &&
+          scanLines?.map((l, i) => (
+            <div
+              key={`scan${i}`}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                e.preventDefault(); // keeps the emulated mousedown from taking focus off the new editor
+                if (!editing) onScanLine?.(l);
+              }}
+              className="absolute cursor-text outline outline-1 outline-dashed outline-accent/70 hover:bg-accent/10"
+              style={{ left: (l.x0 - 1) * zoom, top: (l.y0 - 1) * zoom, width: (l.x1 - l.x0 + 2) * zoom, height: (l.y1 - l.y0 + 2) * zoom }}
+              title="Tap to edit this line"
+            />
+          ))}
 
         {pageShapes.map((s) => {
           const sel = { kind: 'shape' as const, id: s.id };
