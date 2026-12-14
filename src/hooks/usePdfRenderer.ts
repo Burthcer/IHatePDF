@@ -1,3 +1,4 @@
+import { invoke as tauriInvoke } from '@tauri-apps/api/core';
 /**
  * One-off page rendering with pdf.js (cover thumbnails, single-page
  * previews). Whole-document thumbnail grids use usePageThumbnails instead.
@@ -14,7 +15,7 @@ export function usePdfRenderer() {
     if (hasNative()) {
       try {
         const path = await stageInput(pdf);
-        const bytes: ArrayBuffer = await (globalThis as unknown as { __TAURI__: { core: { invoke: (c: string, a: unknown) => Promise<any> } } }).__TAURI__.core.invoke('render_thumb', { path, index: pageNumber - 1, width: Math.ceil(targetWidth), quality: 0.85 });
+        const bytes: ArrayBuffer = await tauriInvoke<any>('render_thumb', { path, index: pageNumber - 1, width: Math.ceil(targetWidth), quality: 0.85 });
         return await new Promise<string>((resolve, reject) => {
           const r = new FileReader();
           r.onload = () => resolve(String(r.result));

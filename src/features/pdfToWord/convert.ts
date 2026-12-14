@@ -1,4 +1,5 @@
 /** Reads a PDF into the layout the Word writer takes: scenes, then layout, then the pictures. */
+import { invoke as tauriInvoke, type InvokeArgs } from '@tauri-apps/api/core';
 import { isScanned, ocrScene, stopOcr } from './ocr';
 import { openPdfJsDocument } from '../../services/pdfWorkerSetup';
 import { memoryManager } from '../../services/memoryManager';
@@ -10,7 +11,7 @@ import { readFontFacts } from './fontFacts';
 import { layoutDocument, pageCuts, slideBoxes, type DocModel, type Para } from './layout';
 import { canvasBlob } from '../../services/canvasBlob';
 
-const invoke = (cmd: string, args: unknown): Promise<any> => (globalThis as unknown as { __TAURI__: { core: { invoke: (c: string, a: unknown) => Promise<any> } } }).__TAURI__.core.invoke(cmd, args);
+const invoke = (cmd: string, args: InvokeArgs): Promise<any> => tauriInvoke<any>(cmd, args);
 
 /**
  * App (PC and phone): PDFium draws each page once, many times faster than pdf.js in a phone's WebView, and the pictures

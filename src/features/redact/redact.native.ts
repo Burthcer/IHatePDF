@@ -1,9 +1,9 @@
+import { invoke as tauriInvoke } from '@tauri-apps/api/core';
 /** Redaction in the desktop app: PDFium renders each flagged page with the boxes burned in (Rust). Null = not available. */
 import type { PdfInput, ProcessedPdfResult, RedactPdfPayload, RedactionBox } from '../../types/worker';
 import { hasNative, inputBytes, onNativeProgress, stageInput } from '../../services/nativeWorker';
 import { MAX_NATIVE_BYTES } from '../../services/nativeTools';
 
-const tauri = () => (globalThis as unknown as { __TAURI__: { core: { invoke: (c: string, a: unknown) => Promise<any> } } }).__TAURI__;
 
 export async function redactNative(
   input: PdfInput,
@@ -18,7 +18,7 @@ export async function redactNative(
   const path = await stageInput(input);
   const stop = await onNativeProgress(id, progress);
   try {
-    const r: { path: string; size: number; pages: number; redacted: number } = await tauri().core.invoke('redact_pdf', {
+    const r: { path: string; size: number; pages: number; redacted: number } = await tauriInvoke<any>('redact_pdf', {
       id,
       path,
       pages: pages.map((p) => ({ pageIndex: p.pageIndex, widthPt: p.widthPt, heightPt: p.heightPt })),

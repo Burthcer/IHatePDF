@@ -19,6 +19,7 @@ function tesseract(): Promise<TessWorker> {
   worker ??= import('tesseract.js').then(({ createWorker, OEM }) =>
     createWorker(['eng', 'hin'], OEM.LSTM_ONLY, {
       workerPath: asset('worker.min.js'),
+      workerBlobURL: false, // a blob: worker would be refused by the window's Content Security Policy
       corePath: asset('tesseract-core-simd-lstm.wasm.js'), // SIMD: every WebView2 and Android WebView this app runs on has it
       langPath: asset(''),
       cacheMethod: 'none',

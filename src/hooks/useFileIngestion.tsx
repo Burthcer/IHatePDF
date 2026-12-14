@@ -1,3 +1,4 @@
+import { invoke as tauriInvoke } from '@tauri-apps/api/core';
 /**
  * Turns dropped/picked files into PDFFile objects:
  *  - checks the %PDF header,
@@ -34,7 +35,7 @@ async function countPagesNative(data: Blob, password?: string): Promise<number |
   if (!hasNative() || data.size > 1024 * 1024 * 1024) return null; // big files stay with pdf.js's range reads
   try {
     const path = await stageInput(data);
-    const r: { pages?: number; password?: boolean } = await (globalThis as unknown as { __TAURI__: { core: { invoke: (c: string, a: unknown) => Promise<any> } } }).__TAURI__.core.invoke('pdf_probe', { path, password: password ?? null });
+    const r: { pages?: number; password?: boolean } = await tauriInvoke<any>('pdf_probe', { path, password: password ?? null });
     if (r.password) {
       const err = new Error('Password required');
       err.name = 'PasswordException';

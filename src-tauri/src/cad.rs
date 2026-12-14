@@ -108,8 +108,10 @@ pub fn cad_cancel() {
 #[tauri::command]
 pub fn cad_delete(app: AppHandle, dir: String) -> Result<(), String> {
     let d = inside(&app, Path::new(&dir))?;
-    if d == root(&app)?.canonicalize().map_err(|e| e.to_string())? {
-        return Err("Refusing to delete the whole history folder.".into());
+    let history = root(&app)?.canonicalize().map_err(|e| e.to_string())?;
+    // `inside` also accepts the work and cache folders (inputs); only one history item may be deleted.
+    if d.parent() != Some(history.as_path()) {
+        return Err("That is not a converted drawing.".into());
     }
     std::fs::remove_dir_all(d).map_err(|e| e.to_string())
 }
@@ -134,6 +136,10 @@ pub fn cad_save(app: AppHandle, file: String, name: String) -> Result<String, St
 #[tauri::command]
 pub fn cad_open(app: AppHandle, file: String) -> Result<(), String> {
     let f = inside(&app, Path::new(&file))?;
+    // Windows runs whatever program the file type says, so only drawings and PDFs.
+    if !f.extension().is_some_and(|x| ["dwg", "dxf", "pdf"].iter().any(|ok| x.eq_ignore_ascii_case(ok))) {
+        return Err("Only DWG, DXF and PDF files can be opened.".into());
+    }
     let shown = f.to_string_lossy().trim_start_matches(r"\\?\").to_string();
     std::process::Command::new("explorer").arg(shown).spawn().map(|_| ()).map_err(|e| e.to_string())
 }

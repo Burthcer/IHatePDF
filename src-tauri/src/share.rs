@@ -14,8 +14,15 @@ pub struct Active {
     stop: Arc<AtomicBool>,
     expires_ms: Arc<AtomicI64>,
 }
+/// The running share, and the paths the user chose in the native picker: describe/start only accept those,
+/// so the page can't share (or list) anything the user didn't pick.
 #[derive(Default)]
-pub struct Share(Mutex<Option<Active>>);
+pub struct Share(Mutex<Option<Active>>, Mutex<std::collections::HashSet<PathBuf>>);
+
+fn picked(state: &Share, paths: &[String]) -> Vec<PathBuf> {
+    let set = state.1.lock().unwrap();
+    paths.iter().map(PathBuf::from).filter(|p| set.contains(p)).collect()
+}
 
 fn now_ms() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
@@ -23,7 +30,7 @@ fn now_ms() -> i64 {
 
 /// Native picker through the Windows file dialog (no extra plugin).
 #[tauri::command]
-pub async fn share_pick(kind: String) -> Result<Vec<String>, String> {
+pub async fn share_pick(state: State<'_, Share>, kind: String) -> Result<Vec<String>, String> {
     let script = if kind == "folder" {
         "Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.FolderBrowserDialog; if ($d.ShowDialog() -eq 'OK') { $d.SelectedPath }"
     } else {
@@ -33,7 +40,9 @@ pub async fn share_pick(kind: String) -> Result<Vec<String>, String> {
         .await
         .map_err(|e| e.to_string())?
         .map_err(|e| e.to_string())?;
-    Ok(String::from_utf8_lossy(&out.stdout).lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect())
+    let chosen: Vec<String> = String::from_utf8_lossy(&out.stdout).lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect();
+    state.1.lock().unwrap().extend(chosen.iter().map(PathBuf::from));
+    Ok(chosen)
 }
 
 fn walk(p: &Path, size: &mut u64, count: &mut u64, skipped: &mut Vec<serde_json::Value>, depth: usize) {
@@ -55,11 +64,11 @@ fn walk(p: &Path, size: &mut u64, count: &mut u64, skipped: &mut Vec<serde_json:
 }
 
 #[tauri::command]
-pub fn share_describe(paths: Vec<String>) -> Vec<serde_json::Value> {
-    paths
+pub fn share_describe(state: State<Share>, paths: Vec<String>) -> Vec<serde_json::Value> {
+    picked(&state, &paths)
         .iter()
-        .filter_map(|p| {
-            let path = Path::new(p);
+        .filter_map(|path| {
+            let p = path.to_string_lossy().to_string();
             let md = std::fs::metadata(path).ok()?;
             let (mut size, mut count, mut skipped) = (md.len(), 1, Vec::new());
             if md.is_dir() {
@@ -160,9 +169,8 @@ pub fn share_start(app: AppHandle, state: State<Share>, paths: Vec<String>, minu
         return Err("The PC hotspot isn't in this build yet. Use Wi-Fi sharing.".into());
     }
     share_stop(state.clone());
-    let items: Vec<(PathBuf, bool)> = paths
-        .iter()
-        .map(PathBuf::from)
+    let items: Vec<(PathBuf, bool)> = picked(&state, &paths)
+        .into_iter()
         .filter(|p| p.exists())
         .map(|p| {
             let d = p.is_dir();

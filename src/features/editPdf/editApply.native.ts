@@ -1,3 +1,4 @@
+import { invoke as tauriInvoke } from '@tauri-apps/api/core';
 /**
  * Desktop app: the editor's PREVIEW and EXPORT from the Rust engine (crates/ihp-core/src/editpdf/apply.rs).
  * Each returns null when Rust can't do it (a browser, a password, Unicode text that needs an embedded font, ...):
@@ -11,7 +12,6 @@ import type { PageEdits } from './engine/rewrite';
 /** A preview re-reads the whole file in Rust each time; past this the TypeScript session (already open) is quicker. */
 const PREVIEW_MAX_BYTES = 40 * 1024 * 1024;
 
-const tauri = () => (globalThis as unknown as { __TAURI__: { core: { invoke: (c: string, a: unknown) => Promise<any> } } }).__TAURI__;
 
 let source: PdfInput | null = null;
 let hasPassword = false;
@@ -46,7 +46,7 @@ async function run(edits: PageEdits[], onlyPage: number | null) {
   const staged: string[] = [];
   try {
     const path = await stageInput(source!);
-    return await tauri().core.invoke('edit_apply', { path, edits: await forRust(edits, staged), onlyPage });
+    return await tauriInvoke<any>('edit_apply', { path, edits: await forRust(edits, staged), onlyPage });
   } finally {
     staged.forEach((f) => void window.ihpDesktop!.output.discard(f).catch(() => undefined));
   }

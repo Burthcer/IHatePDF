@@ -1,3 +1,4 @@
+import { invoke as tauriInvoke } from '@tauri-apps/api/core';
 /**
  * Word to PDF in the desktop app: the Rust engine (crates/ihp-core/src/docx.rs, same layout rules as
  * renderDocxToPdf.ts, compared page by page in scripts/test-docx-rust.ts). When Rust declines (a GIF/BMP/WebP
@@ -8,7 +9,6 @@ import { fontAssets } from '../../services/fontAssets';
 import { onNativeProgress, stageInput, type NativeHandler } from '../../services/nativeWorker';
 import { MAX_NATIVE_BYTES } from '../../services/nativeTools';
 
-const tauri = () => (globalThis as unknown as { __TAURI__: { core: { invoke: (c: string, a: unknown) => Promise<any> } } }).__TAURI__;
 
 export const wordToPdfNative: NativeHandler = async (p: WordToPdfPayload, ctx) => {
   if (!p.fileBuffer?.byteLength || p.fileBuffer.byteLength > MAX_NATIVE_BYTES) return null;
@@ -19,7 +19,7 @@ export const wordToPdfNative: NativeHandler = async (p: WordToPdfPayload, ctx) =
   let r: { path: string; size: number; pages: number };
   try {
     const path = await stageInput(p.fileBuffer);
-    r = await tauri().core.invoke('run_tool', { id, tool: 'docx', inputs: [path], args: { fontAssets: fontAssets() } });
+    r = await tauriInvoke<any>('run_tool', { id, tool: 'docx', inputs: [path], args: { fontAssets: fontAssets() } });
   } finally {
     stop();
   }

@@ -1,3 +1,4 @@
+import { invoke as tauriInvoke } from '@tauri-apps/api/core';
 /**
  * HTML to PDF in the desktop app: the browser still lays the page out (captureLayout.ts); the Rust engine
  * (crates/ihp-core/src/html.rs) writes the PDF from the same display list. When Rust declines the
@@ -8,7 +9,6 @@ import { fontAssets } from '../../services/fontAssets';
 import { onNativeProgress, stageInput, type NativeHandler } from '../../services/nativeWorker';
 import { MAX_NATIVE_BYTES } from '../../services/nativeTools';
 
-const tauri = () => (globalThis as unknown as { __TAURI__: { core: { invoke: (c: string, a: unknown) => Promise<any> } } }).__TAURI__;
 
 export const htmlToPdfNative: NativeHandler = async (p: HtmlToPdfPayload, ctx) => {
   const total = p.images.reduce((n, b) => n + b.byteLength, 0);
@@ -23,7 +23,7 @@ export const htmlToPdfNative: NativeHandler = async (p: HtmlToPdfPayload, ctx) =
   let r: { path: string; size: number; pages: number };
   try {
     const path = await stageInput(new Blob([head, json, ...p.images]));
-    r = await tauri().core.invoke('run_tool', { id, tool: 'html', inputs: [path], args: { fontAssets: fontAssets() } });
+    r = await tauriInvoke<any>('run_tool', { id, tool: 'html', inputs: [path], args: { fontAssets: fontAssets() } });
   } finally {
     stop();
   }

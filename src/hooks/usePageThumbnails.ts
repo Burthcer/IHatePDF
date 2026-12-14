@@ -1,3 +1,4 @@
+import { invoke as tauriInvoke } from '@tauri-apps/api/core';
 /**
  * Page sizes for every page of a document, and thumbnails for the pages that
  * are actually on screen. Attach `thumbRef(i)` to the element showing page i:
@@ -34,7 +35,7 @@ interface NativePages {
 /** Desktop app: PDFium reads page sizes and draws thumbnails (no pdf.js, no canvases). Null elsewhere or on any error. */
 async function openNative(data: Blob | ArrayBuffer): Promise<NativePages | null> {
   if (!hasNative()) return null;
-  const invoke = (globalThis as unknown as { __TAURI__: { core: { invoke: (c: string, a: unknown) => Promise<any> } } }).__TAURI__.core.invoke;
+  const invoke = tauriInvoke<any>;
   let path: string | null = null;
   try {
     path = await stageInput(data);

@@ -25,9 +25,18 @@ pub fn clean_work_dir() {
     let _ = std::fs::remove_dir_all(work_dir());
 }
 pub fn in_work_dir(p: &str) -> Result<PathBuf, String> {
+    use std::path::Component;
     let p = PathBuf::from(p);
-    if p.components().any(|c| c.as_os_str() == "..") || !p.starts_with(work_dir()) {
+    // Lexical check (the file may not exist yet): no `..`/`.`, and strictly below the work folder.
+    let plain = p.components().all(|c| matches!(c, Component::Prefix(_) | Component::RootDir | Component::Normal(_)));
+    if !plain || p == work_dir() || !p.starts_with(work_dir()) {
         return Err("Not an output file.".into());
+    }
+    // Existing files: also resolved, so a link inside the folder can't lead out of it.
+    if let (Ok(real), Ok(dir)) = (std::fs::canonicalize(&p), std::fs::canonicalize(work_dir())) {
+        if !real.starts_with(dir) {
+            return Err("Not an output file.".into());
+        }
     }
     Ok(p)
 }

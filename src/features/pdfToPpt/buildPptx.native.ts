@@ -1,3 +1,4 @@
+import { invoke as tauriInvoke } from '@tauri-apps/api/core';
 /**
  * Desktop app: PDF to PowerPoint, rendering + writing in Rust (crates/ihp-core/src/pptx_out.rs: PDFium slide pictures
  * at 1600 px, OOXML package equal to the pptxgenjs one, compared in scripts/test-pdfppt-rust.ts). Returns null
@@ -18,8 +19,7 @@ export async function buildPptxNative(
   const stop = await onNativeProgress(id, onProgress);
   try {
     const path = await stageInput(source);
-    const tauri = (globalThis as unknown as { __TAURI__: { core: { invoke: (c: string, a: unknown) => Promise<any> } } }).__TAURI__;
-    const r: { path: string; size: number; pages: number } = await tauri.core.invoke('build_pptx', { id, path, boxes: textBoxes ?? null });
+    const r: { path: string; size: number; pages: number } = await tauriInvoke<any>('build_pptx', { id, path, boxes: textBoxes ?? null });
     const bytes = (await window.ihpDesktop!.output.read(r.path)) as Uint8Array;
     void window.ihpDesktop!.output.discard(r.path).catch(() => undefined);
     const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;

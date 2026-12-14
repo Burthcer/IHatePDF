@@ -91,6 +91,32 @@ Manual checks that need Dev at the laptop: the SmartScreen "More info → Run an
 
 ## Runs
 
+### 2026-12-14 · v2.4.2: 2.4.1 merged into the security branch, local release build
+
+- Merge of main 2.4.1 (scanned-page editing in Edit PDF); release renumbered 2.4.2. `tsc -b --force`, `npm test` (17 + 33 + 5 + staged inputs), `npm run build`, `cargo build --release`: OK.
+- Release app over CDP on port 9444: a picture-only PDF → Edit PDF → Make text editable → one line retyped → saved file contains the new text; no console errors or CSP messages.
+- `edit-native.mjs` 2/2 PASS. `desktop-full.mjs` heic, imagesSplit, compressAny, cad PASS. `csp-probe.mjs`: all blocked actions refused (its only violation is its own injected script).
+- Not rerun: `all-tools.mjs`, `combos.mjs`, browser build. Not tested: Share to phone with a real phone.
+
+### 2026-12-14 · v2.4.1: 2.4.0 merged into the security branch, local release build
+
+`security-hardening` with `main` (2.4.0: PDF to CAD, OCR) merged in; `npm run build` + `cargo build --release`, exe on `--remote-debugging-port=9444`.
+
+- **Ported to the lockdown:** `features/cad/cad.ts` and `pdfToWord/convert.ts` used `window.__TAURI__` (would have broken PDF to CAD and PDF to Word); they now import from `@tauri-apps/api`. Tesseract gets `workerBlobURL: false`, so the CSP needed no loosening.
+- **CAD commands tightened:** `cad_open` only opens .dwg/.dxf/.pdf (the page could write a .bat into the work folder and open it); `cad_delete` only deletes one history item (not the work or cache folder). Both checked in the app: refused.
+- **OCR:** a picture-only PDF converted to Word with its text, no CSP messages. **`desktop-full.mjs`:** heic, imagesSplit, compressAny, cad all pass.
+- **`csp-probe.mjs`:** all refused as before. **`all-tools.mjs`:** 27/29, the usual Compress and autoSave harness limits. `tsc -b --force` clean, `npm test` passes. App closed.
+
+### 2026-12-13 (evening) · v2.3.1: 2.3.0 merged into the security branch, local release build
+
+`security-hardening` with `main` (2.3.0) merged in; `npm run build` + `cargo build --release`, exe run with `--remote-debugging-port=9444` (9333 was taken by another program's WebView; 9222 is the Android agent's).
+
+- **`csp-probe.mjs`:** all checks refused as before; the only CSP message is the probe's own injected inline script.
+- **`all-tools.mjs`:** 27/29, the usual Compress (upload limit) and autoSave (download event); no CSP messages.
+- **`combos.mjs`:** all pass except the two that start with Compress (`first compress`, `presets split`): `setInputFiles` times out on the big Compress input over the debug port, the same limit as all-tools' Compress.
+- `scripts/test-staged-inputs.ts` (new in 2.3.0) mocked `window.__TAURI__`; it now mocks `__TAURI_INTERNALS__`, which `@tauri-apps/api` calls. `npm test` all pass; `tsc -b --force` clean.
+- HEIC (`heic_to_jpeg`, new in 2.3.0) goes through `in_work_dir`, so it gets the stricter path check. App closed after testing.
+
 ### 2026-12-13 · v2.3.0: conversions rebuilt, Combos on the tools' own screens
 
 **Conversions against Microsoft Office's own output** (`scripts/fidelity/`; "look" = likeness of blurred pages), before → after: PDF → Word 41–90% → 88–99%; Word → PDF 62–89% → 88–100%; PDF → PowerPoint 87–98% → 87–99% with styling kept. PowerPoint and Excel to PDF unchanged (88–100%, 91%). Scanned PDFs still become pictures (no text recognition).
@@ -98,6 +124,17 @@ Manual checks that need Dev at the laptop: the SmartScreen "More info → Run an
 **Combos** (`scripts/e2e/combos.mjs`): every tool as a first step (19) and as a second step (18), driven the same way as alone, plus the presets and the saved pairs: all pass.
 
 **Fixed:** files locked by the app's own Protect (up to 2.2.3) were not seen as locked: Compress saved an empty file and Merge dropped their pages; a damaged .xlsx became a page of garbage; unreadable pictures showed no message; the memory restart notice blamed the job when Windows itself was low.
+
+### 2026-12-12 · v2.2.4 security hardening (released as 2.3.1 after merging 2.3.0) (CSP, no global Tauri, narrowed capabilities, path checks), local release build
+
+Branch `security-hardening` off `main`, worktree `Desktop\Ihatepdf-security`; `npm run build` + `cargo build --release`, exe run with `--remote-debugging-port=9333` (9222 was the Android agent's adb-forwarded WebView, left alone).
+
+- **First CSP (as specified) broke saving:** with no `connect-src`, IPC to `http://ipc.localhost` was blocked, Tauri fell back to postMessage, and `out_write` (raw bytes + `x-handle` header) hung: Rotate, Crop, Organize, Split and Edit PDF stuck at "Saving… 80%". Added `connect-src 'self' ipc: http://ipc.localhost`; nothing else was loosened.
+- **`all-tools.mjs` (E2E_CDP):** 27/29, the usual Compress (upload limit) and autoSave (download event) harness limits; `tauri.mjs` Compress (port 9333 copy) saved `sample-multi_compressed (2).pdf`. No CSP messages in any tool's console.
+- **`csp-probe.mjs` (new):** `__TAURI__` absent, bridge works, injected inline script blocked, `out_read` of `C:\Windows\win.ini` and of a `..` path refused, Share describe/start of an unpicked file refused, `open_url` example.com and `plugin:window|close` refused by ACL.
+- **Show in folder:** found and fixed an old bug: a file name with spaces opened Documents (`.arg()` quoted the whole `/select,` argument); now `raw_arg` with the path quoted, opens Downloads\IHatePDF. A path outside the save folder does nothing. GitHub and devbhamaria.com buttons open in Edge.
+- **Browser build** (`vite preview`): 29/29 (Merge failed once on the cold first run, passed twice alone). `npm test` 17 + 33 + 5 passed.
+- Not tested: Share to phone with a real phone (picker + QR download), for Dev. App closed after testing.
 
 ### 2026-11-19 (night) · v2.2.1 (Split follow-on parts, overlaps), installed CI build
 

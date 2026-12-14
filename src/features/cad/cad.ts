@@ -1,4 +1,6 @@
 /** PDF to CAD: Rust commands, the Kotlin `IhpCad` bridge, settings and the history. */
+import { invoke as tauriInvoke, isTauri, type InvokeArgs } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 
 export interface CadOptions {
   scaleMode: 'paper_mm' | 'ratio' | 'calibrate';
@@ -76,20 +78,14 @@ interface CadSide {
 interface AndroidSide {
   save(path: string, name: string): string;
 }
-type Invoke = (cmd: string, args?: unknown) => Promise<any>;
-interface TauriGlobal {
-  core: { invoke: Invoke };
-  event: { listen: (name: string, cb: (e: { payload: any }) => void) => Promise<() => void> };
-}
-
-const w = window as unknown as { IhpCad?: CadSide; IhpAndroid?: AndroidSide; __TAURI__?: TauriGlobal };
-const invoke: Invoke = (cmd, args) => {
-  if (!w.__TAURI__) return Promise.reject(new Error('PDF to CAD needs the IHatePDF app (phone or PC).'));
-  return w.__TAURI__.core.invoke(cmd, args);
+const w = window as unknown as { IhpCad?: CadSide; IhpAndroid?: AndroidSide };
+const invoke = (cmd: string, args?: InvokeArgs): Promise<any> => {
+  if (!isTauri()) return Promise.reject(new Error('PDF to CAD needs the IHatePDF app (phone or PC).'));
+  return tauriInvoke<any>(cmd, args);
 };
 const libDir = () => w.IhpCad?.libDir() ?? '';
 
-export const cadAvailable = () => !!w.IhpCad && !!w.__TAURI__;
+export const cadAvailable = () => !!w.IhpCad && isTauri();
 
 export function convert(job: string, pdf: string, name: string, options: CadOptions): Promise<CadItem> {
   return invoke('cad_convert', { job, pdf, name, options, libDir: libDir() }).then((r) => ({
@@ -109,7 +105,7 @@ export function convert(job: string, pdf: string, name: string, options: CadOpti
 export function onProgress(cb: (p: { job: string; page: number; pages: number }) => void): () => void {
   let off: (() => void) | null = null;
   let gone = false;
-  w.__TAURI__?.event.listen('ihp:cad-progress', (e) => cb(e.payload)).then((f) => (gone ? f() : (off = f)));
+  if (isTauri()) void listen<{ job: string; page: number; pages: number }>('ihp:cad-progress', (e) => cb(e.payload)).then((f) => (gone ? f() : (off = f)));
   return () => {
     gone = true;
     off?.();

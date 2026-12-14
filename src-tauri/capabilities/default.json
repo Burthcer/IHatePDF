@@ -3,7 +3,16 @@
   "identifier": "default",
   "windows": ["main"],
   "permissions": [
-    "core:default",
-    { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://*" }, { "url": "http://*" }] }
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        { "url": "https://devbhamaria.com" },
+        { "url": "https://devbhamaria.com/" },
+        { "url": "https://github.com/Burthcer/IHatePDF" },
+        { "url": "https://github.com/Burthcer/IHatePDF/*" }
+      ]
+    }
   ]
 }

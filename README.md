@@ -13,7 +13,7 @@
 ![Runs offline](https://img.shields.io/badge/runs-100%25_offline-247a48?style=flat-square)
 [![License: MIT](https://img.shields.io/badge/license-MIT-171612?style=flat-square)](LICENSE)
 
-**New in [2.4.1](https://github.com/Burthcer/IHatePDF/releases/tag/v2.4.1):** Edit PDF can edit the words on scanned pages, and PDF to CAD has its own Drawings section. Older versions: [all releases](https://github.com/Burthcer/IHatePDF/releases).
+**New in [2.4.2](https://github.com/Burthcer/IHatePDF/releases/tag/v2.4.2):** tighter security, so a harmful PDF or Word file can't reach the rest of your PC, and "Show in folder" works for file names with spaces. [2.4.1](https://github.com/Burthcer/IHatePDF/releases/tag/v2.4.1) made scanned pages editable in Edit PDF. Older versions: [all releases](https://github.com/Burthcer/IHatePDF/releases).
 
 <br>
 
@@ -111,7 +111,7 @@ Password-protected PDFs work in every tool: you type the password once when you 
 
 Send files, or whole folders, from the PC to a phone on the same Wi-Fi or network (the internet isn't needed). Nothing is uploaded anywhere and no app is needed on the phone; it works with Android phones and iPhones.
 
-1. **Add what to share:** files, folders, or both (buttons or drag and drop).
+1. **Add what to share:** files, folders, or both, with the **Add files** and **Add folder** buttons.
 2. **Choose how long the QR code stays active:** 1, 5 or 10 minutes.
 3. **Scan the QR code with the phone's camera** and tap Download. With several items, the phone can download each one on its own or everything as one .zip; folders come as a .zip.
 
@@ -144,6 +144,7 @@ Everything runs on your machine:
 - **Text in scanned pages** is read by [Tesseract](https://github.com/tesseract-ocr/tesseract) (tesseract.js, English and Hindi), offline inside the app.
 - **PDF to CAD** is done by the Rust core (`crates/ihp-core/src/cad`): it turns the PDF's lines, arcs, fills and text into a DXF, then [LibreDWG](https://www.gnu.org/software/libredwg/)'s `dxf2dwg` writes the DWG. LibreDWG is GPL v3 and ships as two separate programs; its licence, build script and our patch are in [third_party/libredwg](third_party/libredwg), and its source is attached to every release.
 - **HEIC photos** are read with Windows' own decoder (Windows 11 has it; Windows 10 may need Microsoft's HEIF and HEVC extensions).
+- **The app window is locked down.** A strict Content Security Policy (no outside scripts, no plugins), no global Tauri API in the page, and the only links it may open are devbhamaria.com and this repository. The Rust side only reads and writes the app's own work folder, saves into Downloads\\IHatePDF, and shares only files you chose in the picker.
 - **PowerPoint to PDF** is a DrawingML renderer (`crates/ihp-core/src/pptx`): theme and master inheritance, gradients, transparency, shadows, preset shapes, pictures (including SVG), tables, charts and the fonts installed on your PC.
 
 **The text editor** is a small PDF engine of its own (`src/features/editPdf/engine/`):
